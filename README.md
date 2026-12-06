@@ -78,9 +78,8 @@ so a game created without touching them plays exactly as before. Your last advan
 | **Max plants** | How many players (computer players included) can get that type. Empty = no limit. When every type is full, new players see "All plants are taken". |
 | **Capacity, marginal cost, opex, capex** (min – max) | Each plant draws its own value in the range. Same number twice = a fixed value. LCOE is computed from the drawn values. |
 | **Availability** (% of capacity, min – max) | Drawn again every round, like the weather. 100–100 = always fully available. |
-| **What players see** | Tick which of marginal cost, opex, capex and LCOE appear on the player's plant card and bid form. Technology and capacity are always shown; the host page shows everything. |
-| **Extra fields from the data** | One click adds *CO₂ emissions*, *CO₂ cost*, *Fuel cost*, *Efficiency*, *Lifetime* or *Full-load hours*, filled per technology from the data set and recalculated when you fill the table again. |
-| **Extra fields** | Your own lines on the plant card (e.g. *CO₂ emissions*, *Year built*, *Location*): a name, an optional unit and explanation, and per technology a number (`50`), a range (`40-60`, drawn per plant) or any text. Empty = not shown for that type. |
+| **3 · The student's plant card** | One list of every field that can appear on the plant card, each with a tick box (students see it) that folds open to set its value per technology. One field is open at a time. *Basic*: marginal cost, opex, capex (the same values as the table, kept in step) and LCOE (calculated). *From the data*: CO₂ emissions, CO₂ cost, fuel cost, efficiency, lifetime, full-load hours, calculated from the data set and recalculated when you fill the table again. *Your own*: **+ Add your own field** (e.g. *Year built*, *Location*) with a name, optional unit and explanation, and per technology a number (`50`), a range (`40-60`, drawn per plant) or any text; empty = not shown for that type. Technology and capacity are always shown; the host page shows everything. |
+| **Student view preview** | Next to step 3: a small copy of the student's plant card for a technology of your choice, updated as you tick fields or change values. Example values are the middle of each range. |
 
 #### Cost data from PyPSA
 

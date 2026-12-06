@@ -442,6 +442,49 @@ label.check { display: inline-flex; align-items: center; gap: 10px; font-weight:
 .extra { background: var(--soft); border: 1px solid var(--line); border-left: 4px solid var(--blue-40); padding: var(--s1) var(--s3) var(--s3); margin: 12px 0; border-radius: var(--radius-sm); }
 .extra-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 0 12px; }
 
+/* Step 3: every field of the plant card, a tick box each, folding open one at a time */
+.fields { display: grid; gap: 6px; }
+.field-group { margin: var(--s3) 0 0; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.field-group:first-child { margin-top: var(--s2); }
+.field-row { display: grid; grid-template-columns: var(--target) minmax(0, 1fr); align-items: start; background: var(--soft); border: 1px solid var(--line);
+  border-left: 4px solid var(--accent-line); border-radius: var(--radius-sm); }
+.field-row.off { border-left-color: var(--line); }
+.field-row.off summary b, .field-row.off summary .muted { color: var(--muted); }
+label.field-check { margin: 0; display: grid; place-items: center; min-height: var(--target); cursor: pointer; }
+details.field > summary { font-weight: 400; color: var(--ink); flex-wrap: wrap; gap: 2px var(--s2); padding-right: var(--s2); }
+details.field > summary::before { order: 2; margin-left: auto; }
+details.field > summary b { color: var(--heading); }
+details.field .field-body { padding: 0 var(--s3) var(--s3) 0; }
+details.field .field-body > p:first-child { margin-top: 0; }
+.extra-vals .lbl { display: block; font-weight: 600; font-size: .9rem; margin: var(--s2) 0 var(--s1); }
+.extra-vals.wide { grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+.extra-vals .range input[type=number] { width: auto; flex: 1 1 0; min-width: 0; padding: 8px; text-align: right; }
+.extra-vals .ro { font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; min-height: var(--target); display: flex; align-items: center; gap: 4px; }
+.extra-vals .ro small { color: var(--muted); font-weight: 400; }
+
+/* Step 3 with a small student view preview next to it */
+.players-see { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); gap: var(--s3) var(--s4); align-items: start; }
+.ps-preview { position: sticky; top: var(--s3); margin-top: var(--s4); background: var(--accent-soft); border: 1px solid var(--accent-soft-2);
+  border-radius: var(--radius); padding: 12px; }
+.ps-preview select { width: auto; min-height: 36px; padding-top: 4px; padding-bottom: 4px; font-size: .9rem; }
+.pv-frame { margin-top: var(--s2); max-height: 60vh; overflow: auto; border-radius: var(--radius); }
+.pv-frame .panel { margin: 0; padding: 12px; box-shadow: none; }
+.pv-frame .plant-head { margin-bottom: var(--s2); gap: 8px; }
+.pv-frame .plant-head .icon { font-size: 1.4rem; width: 2.4rem; height: 2.4rem; }
+.pv-frame .facts4 { grid-template-columns: 1fr 1fr; gap: 6px; }
+.pv-frame .fact { padding: 6px 8px; }
+.pv-frame .fact .k { font-size: .75rem; }
+.pv-frame .fact .v { font-size: 1rem; }
+.pv-frame .fact .v small { font-size: .7rem; }
+.pv-frame .fact .d { display: none; }
+@media (max-width: 899px) { .players-see { grid-template-columns: 1fr; } .ps-preview { position: static; } }
+
+/* Link to the instructor guide in the host header */
+.hdr-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); padding: 0 12px; border-radius: var(--radius-sm);
+  color: #fff; font-weight: 600; text-decoration: none; }
+.hdr-link:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+@media (max-width: 600px) { .hdr-link .lbl { display: none; } }
+
 /* Step numbers in the advanced settings */
 .stepnum { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: 6px; border-radius: 50%;
   background: var(--btn); color: #fff; font-size: .85em; vertical-align: .05em; }
@@ -472,10 +515,6 @@ button.how { min-height: 36px; padding: 2px 8px; font-size: .875rem; font-weight
 .merit-preview .nm { font-weight: 600; font-size: .9rem; }
 .merit-preview .v { font-variant-numeric: tabular-nums; color: var(--heading); font-weight: 600; }
 .merit-preview .v small { color: var(--muted); font-weight: 400; }
-
-/* One-click extra fields from the data */
-button.add-chip { min-height: 38px; padding: 4px 12px; border-radius: 999px; font-size: .9rem; }
-.chip.added { background: var(--ok-bg); color: var(--ok-ink); font-weight: 600; min-height: 38px; padding: 4px 12px; }
 
 /* "How?" calculator dialog */
 dialog.calc { width: min(1000px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--line); border-top: 6px solid var(--accent-line);

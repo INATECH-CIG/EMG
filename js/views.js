@@ -78,7 +78,7 @@ export function plantFactsList(p, config) {
   for (const x of extraFields(config)) {
     const v = p.extras?.[x.id];
     if (v == null) continue;
-    items.push(fact(x.label, `${typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : esc(v)}${x.unit ? ` <small>${esc(x.unit)}</small>` : ''}`, x.desc));
+    items.push(fact(x.label, `${typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 4, useGrouping: Math.abs(v) >= 1e4 }) : esc(v)}${x.unit ? ` <small>${esc(x.unit)}</small>` : ''}`, x.desc));
   }
   return items.length ? `<div class="facts4">${items.join('')}</div>` : '';
 }

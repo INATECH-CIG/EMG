@@ -71,6 +71,7 @@
   th, td { text-align: left; padding: .35em .5em; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--dblue); border-bottom: 2px solid var(--blue); }
   kbd { font-family: inherit; font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .25em; padding: 0 .3em; background: #fff; }
+  .title kbd { background: rgba(255, 255, 255, .16); color: #fff; border-color: rgba(255, 255, 255, .45); }
   code { font-size: .9em; background: var(--sand); padding: 0 .25em; border-radius: .2em; }
   .foot { position: absolute; left: 5%; right: 5%; bottom: 1.6%; display: flex; justify-content: space-between; font-size: .55em; color: var(--muted); }
   .title .foot { color: rgba(255, 255, 255, .7); }
@@ -101,6 +102,7 @@
   <p class="sub">Every student runs one power plant and bids its electricity into a market that is cleared in merit order.
     In 30–45 minutes they find out <b>who sets the price, who earns money, and why</b>.</p>
   <p class="meta">Browser only · students join with a code or QR on their phones · no accounts, no install<br>
+    <a href="../host.html" style="color:var(--yellow);font-weight:700">Host a game →</a><br>
     Use <kbd>→</kbd> / <kbd>←</kbd> to move through the slides, <kbd>F</kbd> for full screen, <kbd>Ctrl</kbd>+<kbd>P</kbd> for a PDF.</p>
   <div class="foot"><span>Merit Order Game</span><span>1 / 11</span></div>
 </section>
@@ -172,7 +174,7 @@
       <p class="small"><b>1 · Start from a data set:</b> <i>Game defaults</i> (round textbook numbers) or <b>PyPSA technology-data</b> for 2020, 2025, 2030, 2035, 2040 or 2050.</p>
       <p class="small">Set the <b>CO₂ price</b>, the discount rate and a <b>spread</b> (±10 % lets every plant of a type draw its own costs), then press <b>Fill table</b>.</p>
       <p class="small"><b>2 · Technologies:</b> switch types on or off, cap how many of each, change any value. The <b>merit-order preview</b> under the table updates as you type.</p>
-      <p class="small"><b>3 · What players see</b> and <b>4 · Extra fields</b>: add <i>CO₂ emissions</i>, <i>Efficiency</i>, <i>Lifetime</i>… from the data in one click.</p>
+      <p class="small"><b>3 · The student's plant card:</b> tick any field students see (costs, CO₂ emissions, efficiency… or your own) and set it per technology. A small <b>student view preview</b> shows the card as you change it.</p>
       <div class="card g small">Try it: PyPSA 2030 at <b>30 €/t</b> puts lignite next to gas. At <b>80 €/t</b> lignite moves to the end of the merit order.</div>
     </div>
     <figure><img class="shot crop-adv" src="img/host-advanced.png" alt="Advanced settings: data set PyPSA 2030 with CO2 price, discount rate and spread, the technology table and the merit-order preview"></figure>

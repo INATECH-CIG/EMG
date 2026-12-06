@@ -1,6 +1,6 @@
 // Player app: one plant, one bid per round. A status bar on top, everything else in one scrolling view.
 import { getStore, mode, randomId } from './store.js';
-import { TECH, randomPlant, shownFacts } from './market.js';
+import { TECH, randomPlant } from './market.js';
 import { meritOrderChart } from './charts.js';
 import {
   $, esc, num, eur, price, roundKey, values, plantOf, ownerName, attachTooltips, standings, cleared, outdatedGameMessage,
@@ -165,7 +165,6 @@ function renderBidView(p) {
   const rd = game.rounds?.[roundKey(round)] || {};
   const a = rd.avail?.[p?.tech] ?? 1;
   const prev = rd.bids?.[me.owner]?.[p?.id];
-  const showMc = shownFacts(c).includes('mc');
   app.innerHTML = `<div class="inner">
     <form class="panel" id="bidform" novalidate>
       <h2>Round ${round}: what price do you offer?</h2>
@@ -175,7 +174,7 @@ function renderBidView(p) {
         <li><span>${c.pricing === 'pab' ? 'If accepted you are paid <b>your own bid</b>.' : 'If accepted you are paid the <b>clearing price</b>, whatever you bid.'}</span></li>
       </ul>
       <div class="bidrow"><div class="icon" aria-hidden="true">${TECH[p.tech].icon}</div>
-        <div><div class="nm">${esc(TECH[p.tech].label)}</div>${showMc ? `<div class="fx">Marginal cost <b>${price(p.mc)}</b></div>` : ''}</div>
+        <div><div class="nm">${esc(TECH[p.tech].label)}</div><div class="fx">${num(p.capacity)} MW</div></div>
         <label class="bid-label" for="bid">Your bid <span class="hint">(0 – ${num(c.priceCap)} €/MWh)</span></label>
         <div class="bid-input"><input id="bid" type="number" inputmode="decimal" step="0.1" min="0" max="${c.priceCap}" value="${prev ?? ''}"
           placeholder="0" aria-describedby="bidmsg" autocomplete="off"><span class="unit" aria-hidden="true">€/MWh</span></div></div>

@@ -2,13 +2,13 @@ import { getStore, mode } from './store.js';
 import { AI_STRATEGIES, makeAi, aiBids } from './ai.js';
 import {
   TECH, TECH_ORDER, FACTS, PRICE_CAP, CO2_PRICE, DISCOUNT_RATE, DATA_SOURCES, PYPSA_META, randomPlant, drawAvailability, clearMarket,
-  defaultDemand, defaultTechSettings, plantSlots, techParams, paramSource, deriveFacts,
+  defaultDemand, defaultTechSettings, plantSlots, techParams, paramSource, deriveFacts, lcoe, extraValue,
 } from './market.js';
 import {
   $, esc, num, eur, price, roundKey, values, plantOf, techBadge, attachTooltips, download, resultsCsv,
   standings, owners, cleared, outdatedGameMessage, ico, announce, textScale, scaleControls,
 } from './ui.js';
-import { PHASE_LABEL, joinCard, lobbyList, resultsCard, availabilityKpis, progressSteps, projectorParts } from './views.js';
+import { PHASE_LABEL, joinCard, lobbyList, resultsCard, availabilityKpis, progressSteps, projectorParts, plantFactsList } from './views.js';
 
 const store = await getStore();
 const app = $('#app');
@@ -52,6 +52,8 @@ const DATA_EXTRAS = [
 ];
 let adv = null;
 let calc = null;
+let openField = '';   // the one field of step 3 that is unfolded ('' = none)
+let pvTech = 'ccgt';  // technology shown in the student view preview
 // One or two screens: a choice of this browser, not of the game.
 const SCREENS_KEY = 'mog_host_screens';
 let screens = localStorage.getItem(SCREENS_KEY) === 'one' ? 'one' : 'two';
@@ -98,6 +100,7 @@ function renderCreate() {
     </form>
     <dialog id="calc" class="calc" aria-labelledby="calc-title"></dialog>`;
   adv = loadAdvanced();
+  ensureDataExtras();
   renderAdvanced();
   $('#create').onsubmit = async (e) => {
     e.preventDefault();
@@ -187,7 +190,6 @@ function renderAdvanced() {
       <input type="number" inputmode="decimal" step="any" min="0" data-t="${t}" data-k="${k}" data-i="0" value="${esc(P[t][k][0])}" aria-label="${esc(`${TECH[t].label} ${label} minimum, ${unit}`)}">
       <span class="dash" aria-hidden="true">–</span>
       <input type="number" inputmode="decimal" step="any" min="0" data-t="${t}" data-k="${k}" data-i="1" value="${esc(P[t][k][1])}" aria-label="${esc(`${TECH[t].label} ${label} maximum, ${unit}`)}"></div></td>`).join('');
-  const added = new Set(adv.extras.map((x) => x.data).filter(Boolean));
   body.innerHTML = `
     <h3><span class="stepnum" aria-hidden="true">1</span> Start from a data set</h3>
     <p class="small muted">Fills marginal cost, opex and capex of every technology in one click. Each number is calculated from engineering
@@ -221,28 +223,17 @@ function renderAdvanced() {
     <p class="small muted" id="adv-sum"></p>
     <div class="merit-wrap"><p class="small strong" id="mp-title">Merit order with these values <span class="muted">(cheapest marginal cost first)</span></p><div id="merit-prev"></div></div>
 
-    <h3><span class="stepnum" aria-hidden="true">3</span> What players see about their plant</h3>
-    <fieldset class="checks" style="border:0;padding:0;margin:0"><legend class="sr-only">Facts shown to players</legend>${Object.entries(FACTS).map(([f, x]) => `<label class="check"><input type="checkbox" data-show="${f}" ${adv.show[f] ? 'checked' : ''}> ${esc(x.label)}</label>`).join('')}</fieldset>
-    <p class="small muted">Technology and capacity are always shown. You see everything on this page. Hiding the marginal cost makes bidding a guessing game: try it in a later game.</p>
-
-    <h3><span class="stepnum" aria-hidden="true">4</span> Extra fields</h3>
-    <p class="small muted">More lines on the plant card. Add one from the data in one click; it is filled for every technology and kept up to date when you change the data above:</p>
-    <div class="chips" role="group" aria-label="Add a field from the data">${DATA_EXTRAS.map((x) => (added.has(x.key)
-      ? `<span class="chip added">✓ ${esc(x.label)}</span>`
-      : `<button type="button" class="secondary add-chip" data-xdata="${x.key}">+ ${esc(x.label)} <span class="hint">${esc(x.unit)}</span></button>`)).join('')}</div>
-    <p class="small muted">Or add your own (e.g. <i>Year built</i>, <i>Location</i>): per technology type a number (<code>50</code>), a range (<code>40-60</code>, each plant draws its own value) or any text. Empty = not shown for that type.</p>
-    ${adv.extras.map((x, i) => `<div class="extra">
-      <div class="form-grid">
-        <div><label for="x${i}-label">Name</label><input id="x${i}-label" data-x="${i}" data-xk="label" value="${esc(x.label)}" maxlength="40" placeholder="e.g. Year built"></div>
-        <div><label for="x${i}-unit">Unit <span class="hint">(optional)</span></label><input id="x${i}-unit" data-x="${i}" data-xk="unit" value="${esc(x.unit)}" maxlength="20" placeholder="e.g. t/MWh"></div>
-        <div><label for="x${i}-desc">Explanation <span class="hint">(optional)</span></label><input id="x${i}-desc" data-x="${i}" data-xk="desc" value="${esc(x.desc)}" maxlength="140"></div>
-      </div>
-      ${x.data ? '<p class="small muted" style="margin:.25rem 0 0">Filled from the data. Filling the table again recalculates it (your own edits to these values are then replaced).</p>' : ''}
-      <div class="extra-vals">${TECH_ORDER.filter((t) => P[t].enabled).map((t) => `<div><label for="x${i}-${t}">${ico(TECH[t].icon)} ${esc(TECH[t].short)}</label>
-        <input id="x${i}-${t}" data-x="${i}" data-xt="${t}" value="${esc(x.values?.[t] ?? '')}" maxlength="60"></div>`).join('')}</div>
-      <p style="margin:.75rem 0 0"><button type="button" class="danger" data-xdel="${i}">Remove field${x.label ? ` “${esc(x.label)}”` : ''}</button></p></div>`).join('')}
-    <div class="btn-row"><button type="button" class="secondary" id="xadd">+ Add your own field</button><span class="spacer"></span>
-      <button type="button" class="ghost" id="advreset">Reset advanced settings to defaults</button></div>`;
+    <div class="players-see"><div class="ps-main">
+    ${fieldsSection()}
+    </div>
+    <aside class="ps-preview" aria-labelledby="pv-title">
+      <div class="row" style="justify-content:space-between;gap:var(--s2)"><p class="small strong" id="pv-title" style="margin:0">${ico('📱')} Student view preview</p>
+        <select id="pv-tech" aria-label="Technology shown in the preview">${TECH_ORDER.filter((t) => P[t].enabled).map((t) =>
+          `<option value="${t}" ${pvTech === t ? 'selected' : ''}>${esc(TECH[t].short)}</option>`).join('')}</select></div>
+      <div class="pv-frame" id="pv-card" aria-live="polite"></div>
+      <p class="hint small" style="margin:.4rem 0 0">Example plant: the middle of each range.</p>
+    </aside></div>
+    <div class="btn-row"><span class="spacer"></span><button type="button" class="ghost" id="advreset">Reset advanced settings to defaults</button></div>`;
   advSummary();
   dataStatus();
 }
@@ -261,7 +252,144 @@ function advSummary() {
   }).filter((r) => Number.isFinite(r.lo)).sort((x, y) => (x.lo + x.hi) - (y.lo + y.hi));
   $('#merit-prev').innerHTML = `<ol class="merit-preview" aria-labelledby="mp-title">${rows.map((r) => `<li style="--c:${TECH[r.t].color}">
     <span class="nm">${ico(TECH[r.t].icon)} ${esc(TECH[r.t].short)}</span><span class="v">${r.lo === r.hi ? nf(r.lo) : `${nf(r.lo)}–${nf(r.hi)}`} <small>€/MWh</small></span></li>`).join('')}</ol>`;
+  for (const k of Object.keys(FACTS)) { const el = $(`#sum-${k}`); if (el) el.innerHTML = fieldSummary(k); }
+  const lv = $('#lcoe-vals');
+  if (lv) {
+    lv.innerHTML = `<div class="extra-vals">${on.map((t) => `<div><span class="lbl">${ico(TECH[t].icon)} ${esc(TECH[t].short)}</span>
+      <div class="ro">${nf(previewPlant(t).lcoe)} <small>€/MWh</small></div></div>`).join('')}</div>`;
+  }
+  renderPreview();
 }
+
+/**
+ * Step 3: every line of the student's plant card in one list. Each field has a tick box
+ * (students see it) and folds open to set its value per technology. One field open at a time.
+ *   basic     : marginal cost, opex, capex (same values as the table) and LCOE (calculated)
+ *   from data : CO₂ emissions, efficiency… calculated from the data set
+ *   your own  : fields the host adds
+ */
+function fieldsSection() {
+  const P = adv.plants;
+  const on = TECH_ORDER.filter((t) => P[t].enabled);
+  const row = (key, checked, attr, label, body) => `<div class="field-row${checked ? '' : ' off'}">
+    <label class="field-check"><input type="checkbox" ${attr} ${checked ? 'checked' : ''} aria-label="Students see: ${esc(label)}"></label>
+    <details class="field" data-fk="${key}" ${openField === key ? 'open' : ''}><summary><span id="sum-${key}">${fieldSummary(key)}</span></summary>
+      <div class="field-body">${body}</div></details></div>`;
+  const rangeInputs = (k, unit) => `<div class="extra-vals wide">${on.map((t) => `<div><span class="lbl">${ico(TECH[t].icon)} ${esc(TECH[t].short)}</span>
+    <div class="range" role="group" aria-label="${esc(`${TECH[t].label}: ${FACTS[k].label} in ${unit}`)}">
+      <input type="number" inputmode="decimal" step="any" min="0" data-t="${t}" data-k="${k}" data-i="0" value="${esc(P[t][k][0])}" aria-label="${esc(`${TECH[t].label} ${FACTS[k].label} minimum`)}">
+      <span class="dash" aria-hidden="true">–</span>
+      <input type="number" inputmode="decimal" step="any" min="0" data-t="${t}" data-k="${k}" data-i="1" value="${esc(P[t][k][1])}" aria-label="${esc(`${TECH[t].label} ${FACTS[k].label} maximum`)}"></div></div>`).join('')}</div>`;
+  const units = { mc: '€/MWh', opex: 'M€/year', capex: 'M€' };
+  const basic = Object.keys(FACTS).map((k) => row(k, adv.show[k] !== false, `data-show="${k}"`, FACTS[k].label, k === 'lcoe'
+    ? `<p class="small muted">${esc(FACTS.lcoe.desc)} Calculated from marginal cost, opex and capex: change those, or use 🧮 How? in the table.</p><div id="lcoe-vals"></div>`
+    : `<p class="small muted">${esc(FACTS[k].desc)} Min – max in ${units[k]}, the same numbers as in the Technologies table.</p>${rangeInputs(k, units[k])}`)).join('');
+  const extraBody = (x, i) => `<div class="form-grid">
+      <div><label for="x${i}-label">Name</label><input id="x${i}-label" data-x="${i}" data-xk="label" value="${esc(x.label)}" maxlength="40" placeholder="e.g. Year built"></div>
+      <div><label for="x${i}-unit">Unit <span class="hint">(optional)</span></label><input id="x${i}-unit" data-x="${i}" data-xk="unit" value="${esc(x.unit)}" maxlength="20" placeholder="e.g. t/MWh"></div>
+      <div><label for="x${i}-desc">Explanation <span class="hint">(optional)</span></label><input id="x${i}-desc" data-x="${i}" data-xk="desc" value="${esc(x.desc)}" maxlength="140"></div>
+    </div>
+    <p class="small muted" style="margin:.25rem 0 0">${x.data
+    ? 'Calculated from the data set. Filling the table again recalculates it (your own edits are then replaced).'
+    : 'Per technology: a number (<code>50</code>), a range (<code>40-60</code>, each plant draws its own value) or any text.'} Empty = not shown for that technology.</p>
+    <div class="extra-vals">${on.map((t) => `<div><label for="x${i}-${t}">${ico(TECH[t].icon)} ${esc(TECH[t].short)}</label>
+      <input id="x${i}-${t}" data-x="${i}" data-xt="${t}" value="${esc(x.values?.[t] ?? '')}" maxlength="60"></div>`).join('')}</div>
+    ${x.data ? '' : `<p style="margin:.75rem 0 0"><button type="button" class="danger" data-xdel="${i}">Remove field${x.label ? ` “${esc(x.label)}”` : ''}</button></p>`}`;
+  const extraRow = (x, i) => row(`x${i}`, x.show !== false, `data-xshow="${i}"`, x.label || 'New field', extraBody(x, i));
+  const fromData = adv.extras.map((x, i) => (x.data ? extraRow(x, i) : '')).join('');
+  const own = adv.extras.map((x, i) => (x.data ? '' : extraRow(x, i))).join('');
+  return `<h3><span class="stepnum" aria-hidden="true">3</span> The student's plant card</h3>
+    <p class="small muted">Tick what students see. Click a field to set its value for each technology. Technology and capacity are always shown;
+      you see everything on this page. Hiding the marginal cost makes bidding a guessing game: try it in a later game.</p>
+    <div class="fields">
+      <p class="field-group">Basic</p>${basic}
+      <p class="field-group">From the data</p>${fromData}
+      <p class="field-group">Your own</p>${own || '<p class="small muted" style="margin:0 0 var(--s2)">None yet, e.g. <i>Year built</i> or <i>Location</i>.</p>'}
+    </div>
+    <div class="btn-row" style="margin-top:var(--s2)"><button type="button" class="secondary" id="xadd">+ Add your own field</button></div>`;
+}
+
+/** One line for a folded field: name, unit, and its values across technologies or how many technologies have it. */
+function fieldSummary(key) {
+  const on = TECH_ORDER.filter((t) => adv.plants[t].enabled);
+  if (FACTS[key]) {
+    const unit = { mc: '€/MWh', opex: 'M€/year', capex: 'M€', lcoe: '€/MWh' }[key];
+    const vals = key === 'lcoe'
+      ? on.map((t) => previewPlant(t).lcoe)
+      : on.flatMap((t) => adv.plants[t][key].map((v) => (String(v).trim() === '' ? NaN : Number(v)))).filter(Number.isFinite);
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    return `<b>${esc(FACTS[key].label)}</b> <span class="muted">(${unit})</span>`
+      + (vals.length ? ` <span class="hint">· ${lo === hi ? nf(lo) : `${nf(lo)} to ${nf(hi)}`} across technologies</span>` : '');
+  }
+  const x = adv.extras[+key.slice(1)];
+  const filled = on.filter((t) => String(x.values?.[t] ?? '').trim()).length;
+  return `<b>${esc(x.label?.trim() || 'New field')}</b>${x.unit?.trim() ? ` <span class="muted">(${esc(x.unit.trim())})</span>` : ''}`
+    + ` <span class="hint">· for ${filled} of ${on.length} technologies</span>`;
+}
+
+/** Example plant of a technology for the preview: the middle of each range. */
+function previewPlant(t) {
+  const a = adv.plants[t];
+  const mid = (k) => {
+    const [lo, hi] = a[k].map((v) => (String(v).trim() === '' ? NaN : Number(v)));
+    const x = Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : (Number.isFinite(lo) ? lo : hi);
+    return Number.isFinite(x) ? Math.max(0, x) : 0;
+  };
+  const f = { tech: t, capacity: Math.max(1, Math.round(mid('capacity'))), mc: r1(mid('mc')), opex: mid('opex') * 1e6, capex: mid('capex') * 1e6 };
+  const rate = Number(adv.data.rate) / 100;
+  return { ...f, lcoe: lcoe(f, +a.flh || 1000, +a.life || 25, Number.isFinite(rate) ? rate : DISCOUNT_RATE) };
+}
+
+/** Create the data fields that are not in the list yet (hidden), with values from the data set. */
+function ensureDataExtras() {
+  const { co2 } = dataNums();
+  for (const def of DATA_EXTRAS) {
+    if (adv.extras.some((x) => x.data === def.key)) continue;
+    const x = { label: def.label, unit: def.unit, desc: def.desc, data: def.key, show: false, values: {} };
+    for (const t of TECH_ORDER) {
+      const v = def.value(adv.data.params[t], Number.isFinite(co2) ? co2 : CO2_PRICE);
+      if (v != null && Number.isFinite(v)) x.values[t] = String(Math.round(v * 10 ** def.d) / 10 ** def.d);
+    }
+    adv.extras.push(x);
+  }
+  // Data fields first, in their usual order, then the host's own (keeps the plant card tidy).
+  const rank = (x) => (x.data ? DATA_EXTRAS.findIndex((d) => d.key === x.data) : DATA_EXTRAS.length);
+  adv.extras = adv.extras.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([x]) => x);
+}
+
+/**
+ * Small preview of the student's plant card for one technology, with the facts the host shows
+ * and the extra fields. Values are the middle of each range (ranges in extra fields too).
+ */
+function renderPreview() {
+  const box = $('#pv-card');
+  if (!box) return;
+  const on = TECH_ORDER.filter((t) => adv.plants[t].enabled);
+  if (!on.includes(pvTech)) pvTech = on[0];
+  if (!pvTech) { box.innerHTML = '<p class="muted small">No technology in the game.</p>'; return; }
+  const p = { ...previewPlant(pvTech), extras: {} };
+  const shown = adv.extras.filter((x) => x.show !== false && String(x.label).trim());
+  const extras = shown.map((x, i) => ({ id: `x${i + 1}`, label: x.label.trim(), unit: x.unit?.trim(), desc: x.desc?.trim() }));
+  shown.forEach((x, i) => {
+    const v = extraValue(x.values?.[pvTech], () => 0.5);
+    if (v !== null) p.extras[`x${i + 1}`] = v;
+  });
+  const T = TECH[pvTech];
+  const facts = plantFactsList(p, { show: adv.show, extras });
+  box.innerHTML = `<div class="panel"><div class="plant-head"><div class="icon" style="background:${T.color}26" aria-hidden="true">${T.icon}</div>
+    <div><div class="strong">Your power plant: ${esc(T.label)}</div><div class="muted small">${num(p.capacity)} MW installed</div></div></div>
+    ${facts || '<p class="muted small" style="margin:0">Only technology and capacity are shown.</p>'}</div>`;
+}
+
+/** Fields of step 3 fold like an accordion: opening one closes the others, so the page stays short. */
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!(d instanceof HTMLDetailsElement) || !d.matches('#adv-body details.field')) return;
+  if (d.open) {
+    openField = d.dataset.fk;
+    document.querySelectorAll('#adv-body details.field[open]').forEach((o) => { if (o !== d) o.open = false; });
+  } else if (openField === d.dataset.fk) openField = '';
+}, true);
 
 /** The "Fill table" button and the line saying where the table's numbers come from. */
 function dataStatus() {
@@ -329,21 +457,28 @@ document.addEventListener('input', (e) => {
   if (!adv) return;
   if (el.closest('#calc')) { calcInput(el); return; }
   if (!el.closest('#adv-body')) return;
-  const { t, k, i, show, x, xk, xt, d } = el.dataset;
+  const { t, k, i, show, x, xk, xt, d, xshow } = el.dataset;
   if (t && k === 'enabled') {
     adv.plants[t].enabled = el.checked;
     renderAdvanced();
     $(`#adv-body input[data-t="${t}"][data-k="enabled"]`)?.focus();
     return;
   }
+  if (el.id === 'pv-tech') { pvTech = el.value; renderPreview(); return; }
   if (d) { adv.data[d] = el.value; dataStatus(); return; }
   if (t && k === 'count') adv.plants[t].count = el.value;
   else if (t && k) {
     adv.plants[t][k][+i] = el.value;
+    // The same value can be edited in the table and in step 3: keep both in step.
+    document.querySelectorAll(`#adv-body input[data-t="${t}"][data-k="${k}"][data-i="${i}"]`).forEach((o) => { if (o !== el) o.value = el.value; });
     if (k !== 'avail' && !adv.data.edited) { adv.data.edited = true; dataStatus(); }
-  } else if (show) adv.show[show] = el.checked;
+  } else if (show || xshow != null) {
+    if (show) adv.show[show] = el.checked; else adv.extras[+xshow].show = el.checked;
+    el.closest('.field-row')?.classList.toggle('off', !el.checked);
+  }
   else if (x != null && xk) adv.extras[+x][xk] = el.value;
-  else if (x != null && xt) (adv.extras[+x].values ||= {})[xt] = el.value;
+  else if (x != null && xt) { (adv.extras[+x].values ||= {})[xt] = el.value; pvTech = xt; const s = $('#pv-tech'); if (s) s.value = xt; }
+  if (x != null) $(`#sum-x${x}`).innerHTML = fieldSummary(`x${x}`);
   advSummary();
 });
 document.addEventListener('click', (e) => {
@@ -355,14 +490,20 @@ document.addEventListener('click', (e) => {
   let focus = null;
   if (b.id === 'd-apply') { applyData(); return; }
   if (b.dataset.calc) { openCalc(b.dataset.calc); return; }
-  if (b.dataset.xdata) {
-    const def = DATA_EXTRAS.find((d) => d.key === b.dataset.xdata);
-    adv.extras.push({ label: def.label, unit: def.unit, desc: def.desc, data: def.key, values: {} });
-    refreshDataExtras();
+  if (b.id === 'xadd') {
+    adv.extras.push({ label: '', unit: '', desc: '', show: true, values: {} });
+    openField = `x${adv.extras.length - 1}`;
     focus = `#x${adv.extras.length - 1}-label`;
-  } else if (b.id === 'xadd') { adv.extras.push({ label: '', unit: '', desc: '', values: {} }); focus = `#x${adv.extras.length - 1}-label`; }
-  else if (b.dataset.xdel != null) { adv.extras.splice(+b.dataset.xdel, 1); focus = '#xadd'; }
-  else if (b.id === 'advreset') { if (!confirm('Reset all advanced settings to the defaults?')) return; adv = defaultAdvanced(); focus = '#advreset'; }
+  } else if (b.dataset.xdel != null) {
+    const del = +b.dataset.xdel;
+    adv.extras.splice(del, 1);
+    const n = openField.startsWith('x') ? +openField.slice(1) : -1;
+    openField = n === del ? '' : n > del ? `x${n - 1}` : openField;
+    focus = '#xadd';
+  } else if (b.id === 'advreset') {
+    if (!confirm('Reset all advanced settings to the defaults?')) return;
+    adv = defaultAdvanced(); ensureDataExtras(); openField = ''; focus = '#advreset';
+  }
   else return;
   renderAdvanced();
   if (focus) $(focus)?.focus();
@@ -509,7 +650,7 @@ function advancedConfig() {
   const open = TECH_ORDER.filter((t) => plants[t].enabled && plants[t].count !== 0);
   if (!open.length) return 'Choose at least one technology (with max plants above 0).';
   const extras = adv.extras
-    .filter((x) => String(x.label).trim())
+    .filter((x) => x.show !== false && String(x.label).trim())
     .map((x, i) => ({
       id: `x${i + 1}`,
       label: x.label.trim(),
