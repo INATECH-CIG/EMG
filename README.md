@@ -45,7 +45,7 @@ students bid → **Close bidding & clear market** → results on the projector �
 If the host tab is closed or reloaded, open `host.html` again and click **Resume**: all state is in the database.
 Students who reload keep their identity (it is stored per browser tab).
 
-### Settings (only four)
+### Settings
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -53,6 +53,23 @@ Students who reload keep their identity (it is stored per browser tab).
 | Pricing rule | Pay-as-clear | **Pay-as-bid** pays every accepted plant its own bid. Try it in a second game. |
 | Computer players | 0 | They get a plant like the students. More can be added in the lobby or between rounds. |
 | How computer players bid | Mixed | *Competitive* bids marginal cost. *Random* bids anything from 0 to about twice the marginal cost. |
+
+### Advanced settings (optional)
+
+Open **Advanced settings** on the *New game* form to change the plants. The defaults are the values in the table below,
+so a game created without touching them plays exactly as before. Your last advanced settings are remembered in this browser.
+
+| Setting | What it does |
+|---|---|
+| **Use** | Untick a technology to leave it out of the game. |
+| **Max plants** | How many players (computer players included) can get that type. Empty = no limit. When every type is full, new players see "All plants are taken". |
+| **Capacity, marginal cost, opex, capex** (min – max) | Each plant draws its own value in the range. Same number twice = a fixed value. LCOE is computed from the drawn values. |
+| **Availability** (% of capacity, min – max) | Drawn again every round, like the weather. 100–100 = always fully available. |
+| **What players see** | Tick which of marginal cost, opex, capex and LCOE appear on the player's plant card and bid form. Technology and capacity are always shown; the host page shows everything. |
+| **Extra fields** | Your own lines on the plant card (e.g. *CO₂ emissions*, *Year built*, *Location*): a name, an optional unit and explanation, and per technology a number (`50`), a range (`40-60`, drawn per plant) or any text. Empty = not shown for that type. |
+
+Settings are fixed when the game is created. The results (market chart tooltips and the "what happened to your plant" text)
+still mention the marginal cost after a round, even if it was hidden while bidding.
 
 Before each round you set the **demand** (MW). The suggestion is a share of all installed capacity, different from round to round.
 Lower it to leave expensive plants out, raise it to pull them into the market. If supply cannot cover demand the price goes to the
@@ -77,7 +94,7 @@ Players get a random plant, and the game balances the types so a class gets a mi
 | Gas CCGT | 250 MW | 67.2 €/MWh | 5 M€/y | 200 M€ | 89.4 €/MWh |
 | Gas OCGT | 100 MW | 105.6 €/MWh | 1.5 M€/y | 50 M€ | 163.5 €/MWh |
 
-The numbers live in `CATALOGUE` in [js/market.js](js/market.js). Wind and solar can only produce part of their capacity,
+These are the defaults. They live in `CATALOGUE` in [js/market.js](js/market.js) and can be changed per game under **Advanced settings**. Wind and solar can only produce part of their capacity,
 drawn each round and shown as "weather".
 
 ### Market rules (as students see them)

@@ -232,3 +232,19 @@ body.app header.top .brand { font-size: 1rem; }
 .lesson { background: var(--yellow-20); border-left: 4px solid var(--yellow); padding: .45rem .6rem; margin: .5rem 0; font-size: .88rem; }
 .steps { margin: .3rem 0; padding-left: 1.3rem; }
 .steps li { margin: .3rem 0; }
+
+/* host: advanced settings */
+details.adv { margin-top: 1.2rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+details.adv > summary { cursor: pointer; font-weight: 500; color: var(--dblue); }
+details.adv h3 { margin-top: .9rem; }
+.adv-tbl td { vertical-align: middle; white-space: nowrap; padding: .3rem .3rem; }
+.adv-tbl th { padding: .3rem .3rem; }
+.adv-tbl tr.off td:not(:first-child) { opacity: .4; }
+.adv-tbl input[type=number] { padding: .3rem .35rem; width: 4.1rem; }
+.adv-tbl input.count { width: 4.8rem; }
+.adv-tbl input[type=checkbox], .checks input { width: auto; }
+.range { display: flex; align-items: center; gap: .25rem; }
+.checks { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+label.check { display: inline-flex; align-items: center; gap: .4rem; font-weight: 400; margin: .2rem 0; }
+.extra { background: var(--sand-50); border-left: 4px solid var(--blue-40); padding: .2rem .9rem .8rem; margin: .6rem 0; }
+.extra-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0 .6rem; }

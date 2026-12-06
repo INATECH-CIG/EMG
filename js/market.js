@@ -48,45 +48,156 @@ export function marginalCost(k, co2Price = CO2_PRICE) {
   return Math.round((fuel + co2 + (k.vom || 0)) * 10) / 10;
 }
 
+const CRF = (DISCOUNT_RATE * (1 + DISCOUNT_RATE) ** LIFETIME) / ((1 + DISCOUNT_RATE) ** LIFETIME - 1);
+const round1 = (x) => Math.round(x * 10) / 10;
+
+/** LCOE (€/MWh): marginal cost plus the yearly capital and fixed costs spread over a typical year's energy. */
+export function lcoe({ mc, capex, opex, capacity }, flh) {
+  return round1(mc + (capex * CRF + opex) / (capacity * flh));
+}
+
 /**
- * Everything a player is told about their plant.
+ * Everything a player is told about their plant, for the default catalogue values.
  *   mc    : marginal cost (€/MWh): the cost of one more MWh. This is what matters for the bid.
  *   capex : investment (€), already spent
  *   opex  : fixed operating cost (€ per year), paid whether the plant runs or not
- *   lcoe  : levelised cost of electricity (€/MWh): marginal cost plus the yearly capital and fixed costs
- *           spread over the energy produced in a typical year
+ *   lcoe  : levelised cost of electricity (€/MWh)
  */
 export function plantFacts(tech) {
   const k = CATALOGUE[tech];
   const kw = k.unit * 1000;
-  const crf = (DISCOUNT_RATE * (1 + DISCOUNT_RATE) ** LIFETIME) / ((1 + DISCOUNT_RATE) ** LIFETIME - 1);
-  const capex = k.capex * kw;
-  const opex = k.fixed * kw;
-  const mc = marginalCost(k);
-  const mwhPerYear = k.unit * k.flh;
-  const lcoe = mc + (capex * crf + opex) / mwhPerYear;
-  return { tech, capacity: k.unit, mc, capex, opex, lcoe: Math.round(lcoe * 10) / 10, flh: k.flh, avail: k.avail };
+  const f = { tech, capacity: k.unit, mc: marginalCost(k), capex: k.capex * kw, opex: k.fixed * kw, flh: k.flh };
+  return { ...f, lcoe: lcoe(f, k.flh) };
+}
+
+// ---------------------------------------------------------------------------
+// Host settings (advanced): which technologies, how many of each, value ranges,
+// which facts players see, and extra fields. Stored in game.config.
+// ---------------------------------------------------------------------------
+
+/** The facts a player can be shown about their plant, in display order. */
+export const FACTS = {
+  mc:    { label: 'Marginal cost', unit: '€/MWh', desc: 'What one more MWh costs to produce (fuel, CO₂, variable upkeep).' },
+  opex:  { label: 'Opex (fixed)',  unit: 'M€ / year', desc: 'Staff and upkeep. Paid even if the plant does not run.' },
+  capex: { label: 'Capex',         unit: 'M€', desc: 'What it cost to build. Already spent.' },
+  lcoe:  { label: 'LCOE',          unit: '€/MWh', desc: 'Average full cost per MWh over its life, including capex and opex.' },
+};
+
+/**
+ * Default settings for one technology, from CATALOGUE. Ranges are [min, max] in the units the host sees:
+ * capacity MW, mc €/MWh, opex M€/year, capex M€, avail % of capacity. count missing = no limit.
+ */
+export function defaultTechSettings(tech) {
+  const f = plantFacts(tech);
+  const k = CATALOGUE[tech];
+  const fixed = (x) => [x, x];
+  return {
+    enabled: true,
+    capacity: fixed(f.capacity),
+    mc: fixed(f.mc),
+    opex: fixed(round1(f.opex / 1e6)),
+    capex: fixed(round1(f.capex / 1e6)),
+    avail: [Math.round(k.avail[0] * 100), Math.round(k.avail[1] * 100)],
+  };
+}
+
+/** Settings per technology for a game (games without advanced settings use the defaults). */
+export function techSettings(config, tech) {
+  return config?.plants?.[tech] || defaultTechSettings(tech);
+}
+export const enabledTechs = (config) => TECH_ORDER.filter((t) => techSettings(config, t).enabled !== false);
+
+/** Which facts players see (all of them unless the host turned some off). */
+export function shownFacts(config) {
+  return Object.keys(FACTS).filter((f) => config?.show?.[f] !== false);
+}
+
+/** Extra fields the host added, in order: [{id, label, unit, desc, values: {tech: text}}]. */
+export const extraFields = (config) => (config?.extras ? Object.values(config.extras) : []).filter((x) => x && x.label);
+
+const draw = ([lo, hi], rand, step) => {
+  const v = lo === hi ? lo : lo + rand() * (hi - lo);
+  return Math.round(v / step) * step;
+};
+
+/**
+ * Value of an extra field for one plant. The host types one of
+ *   "50"        a number, the same for every plant of this type
+ *   "40-60"     a range: each plant draws its own value
+ *   anything else, shown as text (e.g. "Germany", "built 1998")
+ * Empty: not shown for this type.
+ */
+export function extraValue(text, rand = Math.random) {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  const n = String.raw`-?\d+(?:[.,]\d+)?`;
+  const dec = (x) => (x.split(/[.,]/)[1] || '').length;
+  const toNum = (x) => Number(x.replace(',', '.'));
+  let m = t.match(new RegExp(`^(${n})$`));
+  if (m) return toNum(m[1]);
+  m = t.match(new RegExp(`^(${n})\\s*(?:-|–|to)\\s*(${n})$`));
+  if (m) {
+    let [lo, hi] = [toNum(m[1]), toNum(m[2])];
+    if (lo > hi) [lo, hi] = [hi, lo];
+    const d = Math.max(dec(m[1]), dec(m[2]));
+    return Math.round((lo + rand() * (hi - lo)) * 10 ** d) / 10 ** d;
+  }
+  return t;
+}
+
+/** Build one plant of a technology, drawing every value from the host's ranges. */
+export function makePlant(tech, config, rand = Math.random) {
+  const s = techSettings(config, tech);
+  const capacity = Math.max(1, draw(s.capacity, rand, 1));
+  const f = {
+    tech,
+    capacity,
+    mc: Math.max(0, round1(draw(s.mc, rand, 0.1))),
+    opex: Math.max(0, round1(draw(s.opex, rand, 0.1))) * 1e6,
+    capex: Math.max(0, round1(draw(s.capex, rand, 0.1))) * 1e6,
+  };
+  const extras = {};
+  for (const x of extraFields(config)) {
+    const v = extraValue(x.values?.[tech], rand);
+    if (v !== null) extras[x.id] = v;
+  }
+  return { ...f, lcoe: lcoe(f, CATALOGUE[tech].flh), ...(Object.keys(extras).length ? { extras } : {}) };
 }
 
 /**
- * A random plant for a new player. Types that are still rare in the market are drawn first,
- * so a class gets a good mix of technologies instead of five wind farms.
+ * How many plants of each type there are and how many may still be handed out.
+ * left is Infinity for types without a limit.
  */
-export function randomPlant(existingPlants, owner, rand = Math.random) {
-  const count = Object.fromEntries(TECH_ORDER.map((t) => [t, 0]));
-  for (const p of existingPlants) if (count[p.tech] !== undefined) count[p.tech]++;
-  const fewest = Math.min(...Object.values(count));
-  const options = TECH_ORDER.filter((t) => count[t] === fewest);
-  const tech = options[Math.floor(rand() * options.length)];
-  const id = `p${owner}`;
-  return { id, owner, name: TECH[tech].label, ...plantFacts(tech) };
+export function plantSlots(existingPlants, config) {
+  const out = {};
+  for (const t of enabledTechs(config)) {
+    const max = techSettings(config, t).count;
+    const used = existingPlants.filter((p) => p.tech === t).length;
+    out[t] = { used, max: max ?? null, left: max == null ? Infinity : Math.max(0, max - used) };
+  }
+  return out;
 }
 
-/** Draw this round's availability for every technology (only wind and solar vary). */
-export function drawAvailability(rand = Math.random) {
+/**
+ * A random plant for a new player, or null when every type has reached the host's limit.
+ * Types that are still rare in the market are drawn first,
+ * so a class gets a good mix of technologies instead of five wind farms.
+ */
+export function randomPlant(existingPlants, owner, config, rand = Math.random) {
+  const slots = plantSlots(existingPlants, config);
+  const open = Object.keys(slots).filter((t) => slots[t].left > 0);
+  if (!open.length) return null;
+  const fewest = Math.min(...open.map((t) => slots[t].used));
+  const options = open.filter((t) => slots[t].used === fewest);
+  const tech = options[Math.floor(rand() * options.length)];
+  return { id: `p${owner}`, owner, name: TECH[tech].label, ...makePlant(tech, config, rand) };
+}
+
+/** Draw this round's availability for every technology in the game (only those with a range vary). */
+export function drawAvailability(config, rand = Math.random) {
   const out = {};
-  for (const [tech, c] of Object.entries(CATALOGUE)) {
-    const [lo, hi] = c.avail;
+  for (const tech of enabledTechs(config)) {
+    const [lo, hi] = techSettings(config, tech).avail.map((x) => x / 100);
     out[tech] = lo === hi ? lo : Math.round((lo + rand() * (hi - lo)) * 100) / 100;
   }
   return out;

@@ -1,6 +1,8 @@
 import { getStore, mode } from './store.js';
 import { AI_STRATEGIES, makeAi, aiBids } from './ai.js';
-import { TECH, PRICE_CAP, randomPlant, drawAvailability, clearMarket, defaultDemand } from './market.js';
+import {
+  TECH, TECH_ORDER, FACTS, PRICE_CAP, randomPlant, drawAvailability, clearMarket, defaultDemand, defaultTechSettings, plantSlots,
+} from './market.js';
 import {
   $, esc, num, eur, price, roundKey, values, plantOf, techBadge, attachTooltips, download, resultsCsv,
   standings, owners, cleared, outdatedGameMessage,
@@ -17,6 +19,16 @@ let controlsKey = '';
 let advancing = '';
 let viewRound = null;
 const gamePath = () => `games/${code}`;
+// Advanced settings on the create form (see "Advanced settings" below).
+const ADV_KEY = 'mog_host_advanced';
+const RANGES = [
+  ['capacity', 'Capacity', 'MW'],
+  ['mc', 'Marginal cost', '€/MWh'],
+  ['opex', 'Opex', 'M€/year'],
+  ['capex', 'Capex', 'M€'],
+  ['avail', 'Availability', '% of capacity'],
+];
+let adv = null;
 
 if (code) start(); else renderCreate();
 
@@ -43,15 +55,23 @@ function renderCreate() {
           <option value="mixed">Mixed (marginal cost and random, in turn)</option>
           ${Object.entries(AI_STRATEGIES).map(([k, v]) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}: ${esc(v)}</option>`).join('')}</select></div>
       </div>
+      <details class="adv" id="adv"><summary>Advanced settings <span class="muted small">(technologies, value ranges, what players see, extra fields)</span></summary>
+        <div id="adv-body"></div></details>
       <p style="margin-top:1.2rem"><button class="big" type="submit">Create game</button></p>
     </form>`;
+  adv = loadAdvanced();
+  renderAdvanced();
   $('#create').onsubmit = async (e) => {
     e.preventDefault();
+    const settings = advancedConfig();
+    if (typeof settings === 'string') { $('#adv').open = true; alert(settings); return; }
+    localStorage.setItem(ADV_KEY, JSON.stringify(adv));
     const config = {
       version: 2,
       rounds: Math.max(1, Math.min(10, +$('#rounds').value || 3)),
       pricing: $('#pricing').value,
       priceCap: PRICE_CAP,
+      ...settings,
     };
     code = await freeCode();
     const participants = {};
@@ -60,13 +80,151 @@ function renderCreate() {
     for (let i = 0; i < Math.min(10, Math.max(0, +$('#nai').value || 0)); i++) {
       const s = $('#aistrat').value === 'mixed' ? strategies[i % strategies.length] : $('#aistrat').value;
       const id = `ai${i + 1}`;
+      const plant = randomPlant(Object.values(plants), id, config);
+      if (!plant) { alert(`Only ${i} computer players were added: every technology has reached its maximum number of plants.`); break; }
       participants[id] = makeAi(i, s);
-      plants[`p${id}`] = randomPlant(Object.values(plants), id);
+      plants[plant.id] = plant;
     }
     await store.set(gamePath(), { code, config, participants, plants, meta: { phase: 'lobby', round: 0, createdAt: Date.now() } });
     history.replaceState(null, '', `host.html?game=${code}`);
     start();
   };
+}
+
+// ---------------------------------------------------------------------------
+// Advanced settings. `adv` holds what the host typed (as text, so half-typed
+// numbers survive); advancedConfig() turns it into game.config fields.
+// ---------------------------------------------------------------------------
+
+function defaultAdvanced() {
+  const plants = {};
+  for (const t of TECH_ORDER) {
+    const d = defaultTechSettings(t);
+    plants[t] = { enabled: true, count: '', ...Object.fromEntries(RANGES.map(([k]) => [k, d[k].map(String)])) };
+  }
+  return { plants, show: Object.fromEntries(Object.keys(FACTS).map((f) => [f, true])), extras: [] };
+}
+
+/** The host's last advanced settings (kept in this browser), or the defaults. */
+function loadAdvanced() {
+  const d = defaultAdvanced();
+  try {
+    const saved = JSON.parse(localStorage.getItem(ADV_KEY) || 'null');
+    if (!saved) return d;
+    for (const t of TECH_ORDER) d.plants[t] = { ...d.plants[t], ...saved.plants?.[t] };
+    return { plants: d.plants, show: { ...d.show, ...saved.show }, extras: Array.isArray(saved.extras) ? saved.extras : [] };
+  } catch { return d; }
+}
+
+function renderAdvanced() {
+  const body = $('#adv-body');
+  const P = adv.plants;
+  const rangeCells = (t) => RANGES.map(([k]) => `<td><div class="range">
+      <input type="number" step="any" min="0" data-t="${t}" data-k="${k}" data-i="0" value="${esc(P[t][k][0])}" aria-label="${esc(`${TECH[t].label} ${k} min`)}">
+      <span>–</span>
+      <input type="number" step="any" min="0" data-t="${t}" data-k="${k}" data-i="1" value="${esc(P[t][k][1])}" aria-label="${esc(`${TECH[t].label} ${k} max`)}"></div></td>`).join('');
+  body.innerHTML = `
+    <h3>Technologies</h3>
+    <p class="small muted">Untick a technology to leave it out. <b>Max plants</b> limits how many players get that type (empty = no limit).
+      For each value give a range: every plant draws its own number in it. Use the same number twice for a fixed value.
+      Availability below 100&nbsp;% is drawn again every round (the weather).</p>
+    <div class="scroll"><table class="tbl adv-tbl"><thead><tr><th>Use</th><th>Technology</th><th>Max plants</th>
+      ${RANGES.map(([, l, u]) => `<th>${esc(l)}<br><span class="muted">${esc(u)}, min – max</span></th>`).join('')}</tr></thead><tbody>
+      ${TECH_ORDER.map((t) => `<tr class="${P[t].enabled ? '' : 'off'}">
+        <td><input type="checkbox" data-t="${t}" data-k="enabled" ${P[t].enabled ? 'checked' : ''} aria-label="Use ${esc(TECH[t].label)}"></td>
+        <td class="strong">${TECH[t].icon} ${esc(TECH[t].label)}</td>
+        <td><input type="number" min="0" step="1" class="count" data-t="${t}" data-k="count" value="${esc(P[t].count)}" placeholder="no limit"></td>
+        ${rangeCells(t)}</tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted" id="adv-sum"></p>
+
+    <h3 style="margin-top:1rem">What players see about their plant</h3>
+    <div class="checks">${Object.entries(FACTS).map(([f, x]) => `<label class="check"><input type="checkbox" data-show="${f}" ${adv.show[f] ? 'checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>
+    <p class="small muted">Technology and capacity are always shown. You see everything on this page. Hiding the marginal cost makes bidding a guessing game: try it in a later game.</p>
+
+    <h3 style="margin-top:1rem">Extra fields</h3>
+    <p class="small muted">Add your own information to the plant card, e.g. <i>CO₂ emissions</i>, <i>Year built</i> or <i>Location</i>.
+      Per technology, type a number (<code>50</code>), a range (<code>40-60</code>, each plant draws its own value) or any text. Leave it empty to not show the field for that type.</p>
+    ${adv.extras.map((x, i) => `<div class="extra">
+      <div class="form-grid">
+        <div><label>Name</label><input data-x="${i}" data-xk="label" value="${esc(x.label)}" maxlength="40" placeholder="e.g. CO₂ emissions"></div>
+        <div><label>Unit <span class="hint">(optional)</span></label><input data-x="${i}" data-xk="unit" value="${esc(x.unit)}" maxlength="20" placeholder="e.g. t/MWh"></div>
+        <div><label>Explanation <span class="hint">(optional)</span></label><input data-x="${i}" data-xk="desc" value="${esc(x.desc)}" maxlength="140"></div>
+      </div>
+      <div class="extra-vals">${TECH_ORDER.filter((t) => P[t].enabled).map((t) => `<div><label>${TECH[t].icon} ${esc(TECH[t].short)}</label>
+        <input data-x="${i}" data-xt="${t}" value="${esc(x.values?.[t] ?? '')}" maxlength="60"></div>`).join('')}</div>
+      <p style="margin:.5rem 0 0"><button type="button" class="secondary" data-xdel="${i}">Remove field</button></p></div>`).join('')}
+    <p class="row"><button type="button" class="secondary" id="xadd">+ Add field</button><span class="spacer"></span>
+      <button type="button" class="secondary" id="advreset">Reset advanced settings to defaults</button></p>`;
+  advSummary();
+}
+
+function advSummary() {
+  const on = TECH_ORDER.filter((t) => adv.plants[t].enabled);
+  const counts = on.map((t) => adv.plants[t].count);
+  const total = counts.every((c) => String(c).trim() !== '') ? counts.reduce((s, c) => s + (+c || 0), 0) : null;
+  $('#adv-sum').textContent = `${on.length} of ${TECH_ORDER.length} technologies in the game · `
+    + (total == null ? 'no limit on the number of players' : `room for ${total} players (computer players included)`);
+}
+
+/** One handler for every input in the advanced section (event delegation, set up once). */
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!adv || !el.closest('#adv-body')) return;
+  const { t, k, i, show, x, xk, xt } = el.dataset;
+  if (t && k === 'enabled') { adv.plants[t].enabled = el.checked; renderAdvanced(); return; }
+  if (t && k === 'count') adv.plants[t].count = el.value;
+  else if (t && k) adv.plants[t][k][+i] = el.value;
+  else if (show) adv.show[show] = el.checked;
+  else if (x != null && xk) adv.extras[+x][xk] = el.value;
+  else if (x != null && xt) (adv.extras[+x].values ||= {})[xt] = el.value;
+  advSummary();
+});
+document.addEventListener('click', (e) => {
+  if (!adv || !e.target.closest('#adv-body')) return;
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'xadd') adv.extras.push({ label: '', unit: '', desc: '', values: {} });
+  else if (b.dataset.xdel != null) adv.extras.splice(+b.dataset.xdel, 1);
+  else if (b.id === 'advreset') { if (!confirm('Reset all advanced settings to the defaults?')) return; adv = defaultAdvanced(); }
+  else return;
+  renderAdvanced();
+});
+
+/** game.config fields from the advanced settings, or an error message for the host. */
+function advancedConfig() {
+  const plants = {};
+  for (const t of TECH_ORDER) {
+    const a = adv.plants[t];
+    const out = { enabled: !!a.enabled };
+    for (const [k, label] of RANGES) {
+      const [lo, hi] = a[k].map((v) => (String(v).trim() === '' ? NaN : Number(v)));
+      const lo2 = Number.isFinite(lo) ? lo : hi, hi2 = Number.isFinite(hi) ? hi : lo;
+      if (!Number.isFinite(lo2)) return `${TECH[t].label}: enter a value for ${label}.`;
+      if (lo2 < 0 || hi2 < 0) return `${TECH[t].label}: ${label} can't be negative.`;
+      out[k] = [Math.min(lo2, hi2), Math.max(lo2, hi2)];
+    }
+    if (out.capacity[0] <= 0) return `${TECH[t].label}: capacity must be above 0 MW.`;
+    if (out.avail[1] > 100) return `${TECH[t].label}: availability can't be above 100 %.`;
+    if (String(a.count).trim() !== '') {
+      const c = Math.floor(Number(a.count));
+      if (!Number.isFinite(c) || c < 0) return `${TECH[t].label}: max plants must be 0 or more (empty = no limit).`;
+      out.count = c;
+    }
+    plants[t] = out;
+  }
+  const open = TECH_ORDER.filter((t) => plants[t].enabled && plants[t].count !== 0);
+  if (!open.length) return 'Choose at least one technology (with max plants above 0).';
+  const extras = adv.extras
+    .filter((x) => String(x.label).trim())
+    .map((x, i) => ({
+      id: `x${i + 1}`,
+      label: x.label.trim(),
+      ...(x.unit?.trim() ? { unit: x.unit.trim() } : {}),
+      ...(x.desc?.trim() ? { desc: x.desc.trim() } : {}),
+      values: Object.fromEntries(TECH_ORDER.filter((t) => plants[t].enabled && String(x.values?.[t] ?? '').trim()).map((t) => [t, String(x.values[t]).trim()])),
+    }));
+  return { plants, show: { ...adv.show }, ...(extras.length ? { extras } : {}) };
 }
 
 async function freeCode() {
@@ -135,7 +293,8 @@ async function addAi() {
   let k = n + 1;
   while (game.participants?.[`ai${k}`]) k++;
   const id = `ai${k}`;
-  const plant = randomPlant(values(game.plants), id);
+  const plant = randomPlant(values(game.plants), id, game.config);
+  if (!plant) { alert('No plant left: every technology has reached its maximum number of plants.'); return; }
   await store.update(gamePath(), {
     [`participants/${id}`]: makeAi(n, strategies[n % strategies.length]),
     [`plants/${plant.id}`]: plant,
@@ -149,7 +308,7 @@ async function removeAi(id) {
 async function openRound(r, demand) {
   advancing = '';
   await store.update(gamePath(), {
-    [`rounds/${roundKey(r)}`]: { demand, avail: drawAvailability(), openedAt: Date.now() },
+    [`rounds/${roundKey(r)}`]: { demand, avail: drawAvailability(game.config), openedAt: Date.now() },
     'meta/phase': 'bidding',
     'meta/round': r,
   });
@@ -247,6 +406,7 @@ function renderLive() {
   const parts = [];
   if (phase === 'lobby') {
     parts.push(lobbyList(game));
+    parts.push(slotsCard());
     parts.push(aiCard());
   } else {
     const rd = game.rounds?.[roundKey(round)] || {};
@@ -269,6 +429,16 @@ function renderLive() {
   $('#live').innerHTML = parts.join('');
   const sel = $('#roundsel');
   if (sel) sel.onchange = () => { viewRound = +sel.value; renderLive(); };
+}
+
+/** Plants left per technology, when the host set a maximum for any of them. */
+function slotsCard() {
+  const slots = Object.fromEntries(Object.entries(plantSlots(values(game.plants), game.config)).filter(([, s]) => s.max !== 0));
+  if (Object.values(slots).every((s) => s.max == null)) return '';
+  const full = Object.values(slots).every((s) => s.left === 0);
+  return `<div class="card"><h2>Plants handed out</h2><div class="kpis">${Object.entries(slots).map(([t, s]) =>
+    `<div class="kpi small-kpi"><div class="v">${s.used}${s.max == null ? '' : ` / ${s.max}`}</div><div class="k">${TECH[t].icon} ${esc(TECH[t].label)}</div></div>`).join('')}</div>
+    ${full ? '<p class="neg" style="margin-bottom:0"><b>All plants are taken.</b> New players can\'t join this game.</p>' : ''}</div>`;
 }
 
 /** Add and configure computer players (remove only in the lobby). */

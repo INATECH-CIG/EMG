@@ -1,5 +1,5 @@
 // HTML building blocks shared by the host, projector and player pages.
-import { TECH, TECH_ORDER } from './market.js';
+import { TECH, TECH_ORDER, FACTS, shownFacts, extraFields } from './market.js';
 import { meritOrderChart } from './charts.js';
 import { esc, num, eur, price, roundKey, values, ownerName, techBadge } from './ui.js';
 
@@ -47,19 +47,23 @@ export function availabilityKpis(rd) {
     `<div class="kpi"><div class="v">${Math.round(rd.avail[t] * 100)}%</div><div class="k">${esc(TECH[t].label)} available this round</div></div>`).join('');
 }
 
-/** The four numbers every player sees about their plant. */
-export function plantFactsList(p) {
-  const M = (x) => `${num(x / 1e6, x >= 1e7 ? 0 : 1)} M€`;
-  return `<div class="facts4">
-    <div class="fact"><div class="k">Marginal cost</div><div class="v">${num(p.mc, 1)} <small>€/MWh</small></div>
-      <div class="d">What one more MWh costs to produce (fuel, CO₂, variable upkeep).</div></div>
-    <div class="fact"><div class="k">Opex (fixed)</div><div class="v">${M(p.opex)} <small>/ year</small></div>
-      <div class="d">Staff and upkeep. Paid even if the plant does not run.</div></div>
-    <div class="fact"><div class="k">Capex</div><div class="v">${M(p.capex)}</div>
-      <div class="d">What it cost to build. Already spent.</div></div>
-    <div class="fact"><div class="k">LCOE</div><div class="v">${num(p.lcoe, 1)} <small>€/MWh</small></div>
-      <div class="d">Average full cost per MWh over its life, including capex and opex.</div></div>
-  </div>`;
+/** The numbers a player sees about their plant: the facts the host chose, then the host's extra fields. */
+export function plantFactsList(p, config) {
+  const M = (x) => `${num(x / 1e6, x >= 1e7 ? 0 : 1)}`;
+  const value = {
+    mc: () => `${num(p.mc, 1)} <small>€/MWh</small>`,
+    opex: () => `${M(p.opex)} <small>M€ / year</small>`,
+    capex: () => `${M(p.capex)} <small>M€</small>`,
+    lcoe: () => `${num(p.lcoe, 1)} <small>€/MWh</small>`,
+  };
+  const fact = (k, v, d) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${v}</div>${d ? `<div class="d">${esc(d)}</div>` : ''}</div>`;
+  const items = shownFacts(config).map((f) => fact(FACTS[f].label, value[f](), FACTS[f].desc));
+  for (const x of extraFields(config)) {
+    const v = p.extras?.[x.id];
+    if (v == null) continue;
+    items.push(fact(x.label, `${typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : esc(v)}${x.unit ? ` <small>${esc(x.unit)}</small>` : ''}`, x.desc));
+  }
+  return items.length ? `<div class="facts4">${items.join('')}</div>` : '';
 }
 
 /** Merit order, KPIs and (optionally) the full offer table for a cleared round. */

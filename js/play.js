@@ -1,6 +1,6 @@
 // Player app: one plant, one bid per round. A status bar on top, everything else in one scrolling view.
 import { getStore, mode, randomId } from './store.js';
-import { TECH, randomPlant } from './market.js';
+import { TECH, randomPlant, shownFacts } from './market.js';
 import { meritOrderChart } from './charts.js';
 import {
   $, esc, num, eur, price, roundKey, values, plantOf, ownerName, attachTooltips, standings, cleared, outdatedGameMessage,
@@ -65,7 +65,11 @@ function renderJoin() {
     const id = randomId();
     const taken = values(game.participants).some((p) => p.name.toLowerCase() === name.toLowerCase());
     const display = taken ? `${name} (${id.slice(0, 3)})` : name;
-    const plant = randomPlant(values(game.plants), id);
+    const plant = randomPlant(values(game.plants), id, game.config);
+    if (!plant) {
+      showMessage('<div class="card"><h2>All plants are taken</h2><p>Every power plant in this game already has an owner. Please tell your instructor.</p></div>');
+      return;
+    }
     await store.update(gamePath, {
       [`participants/${id}`]: { name: display, joinedAt: Date.now() },
       [`plants/${plant.id}`]: plant,
@@ -123,7 +127,7 @@ function plantCard(p) {
   const T = TECH[p.tech];
   return `<div class="panel"><div class="plant-head"><div class="icon" style="background:${T.color}26">${T.icon}</div>
       <div><h2 style="margin:0">Your power plant: ${esc(T.label)}</h2><div class="muted small">${num(p.capacity)} MW installed</div></div></div>
-    ${plantFactsList(p)}</div>`;
+    ${plantFactsList(p, game.config)}</div>`;
 }
 
 function lobbyView(p) {
@@ -147,7 +151,7 @@ function renderBidView(p) {
         ${c.pricing === 'pab' ? 'If accepted you are paid <b>your own bid</b>.' : 'If accepted you are paid the <b>clearing price</b>, whatever you bid.'}
         Offers above the price that clears the market are not accepted.</p>
       <div class="bidrow"><div class="icon">${TECH[p.tech].icon}</div>
-        <div><div class="nm">${esc(TECH[p.tech].label)}</div><div class="fx">marginal cost <b>${price(p.mc)}</b></div></div>
+        <div><div class="nm">${esc(TECH[p.tech].label)}</div>${shownFacts(c).includes('mc') ? `<div class="fx">marginal cost <b>${price(p.mc)}</b></div>` : ''}</div>
         <input id="bid" type="number" inputmode="decimal" step="0.1" min="0" max="${c.priceCap}" value="${prev ?? ''}" placeholder="€/MWh" aria-label="Your bid"></div>
       <div class="bidbar"><button class="big" type="submit">Submit bid</button><span id="bidmsg" class="small"></span></div>
     </form>
