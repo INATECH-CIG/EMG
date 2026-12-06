@@ -55,8 +55,8 @@
   .cols { grid-template-rows: minmax(0, 1fr); }
   .cols > figure { height: 100%; }
   .cols > figure .shot { flex: none; width: auto; height: auto; max-width: 100%; max-height: calc(100% - 2.4em); align-self: flex-start; }
-  .cols > figure .shot.crop { height: calc(100% - 1em); max-height: none; aspect-ratio: 1265 / 1150; object-fit: cover; object-position: top; }
-  .cols > figure .shot.crop-adv { height: calc(100% - 1em); max-height: none; aspect-ratio: 1122 / 1000; object-fit: cover; object-position: top; }
+  .cols > figure .shot.crop { width: 100%; height: auto; max-height: calc(100% - 1em); aspect-ratio: 1265 / 1150; object-fit: cover; object-position: top; }
+  .cols > figure .shot.crop-adv { width: 100%; height: auto; max-height: calc(100% - 1em); aspect-ratio: 1122 / 1000; object-fit: cover; object-position: top; }
   .cols > figure .shot.phone { height: calc(100% - 3.4em); max-height: none; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; align-self: center; }
   .cols.wide-left { grid-template-columns: 1fr 1.3fr; }
   .cols.three { grid-template-columns: repeat(3, 1fr); gap: 2.5%; }
@@ -265,7 +265,7 @@
         <ul><li>Lower: expensive plants left out</li><li>Higher: peakers pulled in, price rises</li></ul></div>
       <p>Wind and sun availability change by themselves each round.</p>
     </div>
-    <figure><img class="shot crop" src="img/host-lobby.png" alt="Host lobby: next step box 'Wait for players, then start' with the round 1 demand field and the Start game button"></figure>
+    <figure><img class="shot" src="img/host-lobby.png" alt="Host lobby: next step box 'Wait for players, then start' with the round 1 demand field and the Start game button"></figure>
   </div>
   <div class="foot"><span>Step 5 · Open round</span><span>8 / 18</span></div>
 </section>
