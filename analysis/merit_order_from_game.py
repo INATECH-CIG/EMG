@@ -4,7 +4,7 @@ Usage:
     python merit_order_from_game.py merit_order_game_ABCD.csv [round]
 
 The CSV comes from the host's "Download results (CSV)" button after the game:
-one row per power plant per round.
+one row per player (one plant each) per round.
 """
 import sys
 
@@ -13,7 +13,7 @@ import pandas as pd
 
 TECH_COLORS = {
     "solar": "#E3A008", "wind": "#2F86D6", "nuclear": "#C455A8", "lignite": "#A85C1A",
-    "coal": "#0E9080", "ccgt": "#F28E2B", "ocgt": "#C93A3A", "oil": "#6A5ACD",
+    "coal": "#0E9080", "ccgt": "#F28E2B", "ocgt": "#C93A3A",
 }
 
 

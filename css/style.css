@@ -165,13 +165,6 @@ button.secondary:disabled { background: var(--sand); }
 .hidden { display: none !important; }
 .toolbar { margin: 1rem 0 0; }
 
-/* investment shop (host form + player) */
-.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .5rem; }
-.shop-item { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; align-items: center; border: 1px solid var(--line); padding: .5rem .6rem; background: #fff; }
-.shop-item .icon { font-size: 1.4rem; width: 2.3rem; height: 2.3rem; display: grid; place-items: center; grid-row: span 3; }
-.shop-item .t { font-weight: 500; font-size: .95rem; line-height: 1.2; }
-.shop-item .d { font-size: .75rem; color: var(--muted); line-height: 1.25; }
-.shop-item button { justify-self: start; padding: .3rem .7rem; font-size: .85rem; margin-top: .2rem; }
 
 /* projector */
 .projector { font-size: 1.1rem; }
@@ -204,26 +197,9 @@ body.app header.top .brand { font-size: 1rem; }
 .cols { display: grid; gap: .6rem; }
 @media (min-width: 820px) { .cols { grid-template-columns: 3fr 2fr; align-items: start; } }
 @media (max-width: 819px) { .cols .first-on-phone { order: -1; } }
-.tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid var(--line); }
-.tabs button { background: #fff; color: var(--ink-2); padding: .45rem .2rem .5rem; font-size: .72rem; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: .1rem; border-top: 3px solid transparent; }
-.tabs button span { font-size: 1.15rem; line-height: 1; }
-.tabs button:hover { background: var(--sand-50); }
-.tabs button.on { color: var(--blue); border-top-color: var(--blue); background: var(--sand-50); }
-.tabs:empty { display: none; }
 
-/* compact shop on the player screen: two columns on phones */
-.view .shop { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem; }
-.view .shop-item { grid-template-columns: 1.9rem 1fr; padding: .4rem .45rem; gap: 0 .45rem; }
-.view .shop-item .icon { font-size: 1.15rem; width: 1.9rem; height: 1.9rem; }
-.view .shop-item .t { font-size: .85rem; }
-.view .shop-item .d { font-size: .7rem; }
-.view .shop-item button { padding: .25rem .55rem; font-size: .8rem; }
 
 /* compact fleet and bid rows */
-.fleet-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
-.fleet-chips .chip { font-size: .85rem; padding: .2rem .55rem; }
-.fleet-chips button.chip { background: var(--blue-20); color: var(--dblue); border: 0; cursor: pointer; }
-.fleet-chips button.chip:hover { background: var(--blue-40); }
 .bidrow { display: grid; grid-template-columns: 2rem 1fr 6rem; gap: .5rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid var(--line); }
 .bidrow .icon { font-size: 1.3rem; text-align: center; }
 .bidrow .nm { font-weight: 500; line-height: 1.2; }
@@ -244,20 +220,15 @@ body.app header.top .brand { font-size: 1rem; }
   .hero h1 { font-size: 2rem; }
 }
 
-/* learning aids: calculator modal, feedback, glossary */
-#modal { position: fixed; inset: 0; background: rgba(0, 0, 74, .45); display: none; align-items: flex-start; justify-content: center; z-index: 70; padding: 1rem; overflow-y: auto; }
-.modal-box { background: #fff; border-top: 4px solid var(--blue); max-width: 640px; width: 100%; padding: 1rem 1.1rem; }
-.modal-box h3 { margin: 0 0 .35rem; color: var(--dblue); }
-label.inl { display: inline-flex; align-items: center; gap: .4rem; font-weight: 400; margin: 0; }
-label.inl input { width: 6.5rem; padding: .3rem .4rem; }
-#lc-out, #sim-out { margin-top: .4rem; line-height: 1.5; }
-.lesson { background: var(--yellow-20); border-left: 4px solid var(--yellow); padding: .45rem .6rem; margin: .5rem 0; font-size: .85rem; }
-.lessons { list-style: none; padding: 0; margin: .3rem 0 0; font-size: .82rem; }
-.lessons li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
-.lessons li span { color: var(--ink-2); }
-.linkbtn { background: none; color: var(--blue); padding: 0 .2rem; font-size: .95rem; }
-.linkbtn:hover { background: var(--blue-20); }
-.calc-btn { padding: .25rem .45rem !important; }
-.glossary { margin: .2rem 0; font-size: .88rem; }
-.glossary dt { font-weight: 600; color: var(--dblue); margin-top: .5rem; }
-.glossary dd { margin: .1rem 0 0; }
+/* player plant card and the four cost numbers */
+.plant-head { display: flex; gap: .8rem; align-items: center; margin-bottom: .6rem; }
+.plant-head .icon { font-size: 2rem; width: 3.2rem; height: 3.2rem; display: grid; place-items: center; }
+.facts4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; }
+.fact { background: var(--sand-50); border-left: 4px solid var(--blue); padding: .45rem .7rem; }
+.fact .k { font-size: .78rem; color: var(--ink-2); font-weight: 500; }
+.fact .v { font-size: 1.3rem; font-weight: 500; color: var(--dblue); }
+.fact .v small { font-size: .75rem; font-weight: 400; color: var(--muted); }
+.fact .d { font-size: .72rem; color: var(--muted); line-height: 1.3; margin-top: .1rem; }
+.lesson { background: var(--yellow-20); border-left: 4px solid var(--yellow); padding: .45rem .6rem; margin: .5rem 0; font-size: .88rem; }
+.steps { margin: .3rem 0; padding-left: 1.3rem; }
+.steps li { margin: .3rem 0; }

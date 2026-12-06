@@ -1,4 +1,4 @@
-// Market logic: technology catalogue and market clearing.
+// Market logic: power plant types, their costs, and market clearing.
 // Pure functions only (no DOM, no storage) so it is easy to read in class.
 
 // Colours are listed in merit-order sequence and were checked for
@@ -11,93 +11,118 @@ export const TECH = {
   coal:    { label: 'Hard coal',         short: 'Coal',    icon: '🏭', color: '#0E9080' },
   ccgt:    { label: 'Gas (CCGT)',        short: 'CCGT',    icon: '🔥', color: '#F28E2B' },
   ocgt:    { label: 'Gas peaker (OCGT)', short: 'OCGT',    icon: '⚡', color: '#C93A3A' },
-  oil:     { label: 'Oil',               short: 'Oil',     icon: '🛢️', color: '#6A5ACD' },
 };
-export const TECH_ORDER = ['solar', 'wind', 'nuclear', 'lignite', 'coal', 'ccgt', 'ocgt', 'oil'];
+export const TECH_ORDER = ['solar', 'wind', 'nuclear', 'lignite', 'coal', 'ccgt', 'ocgt'];
+
+export const CO2_PRICE = 30;      // €/t, part of every fossil plant's marginal cost
+export const PRICE_CAP = 300;     // €/MWh, highest allowed bid and the price when demand cannot be covered
+export const DISCOUNT_RATE = 0.07;
+export const LIFETIME = 25;       // years
 
 /**
- * What companies can buy. Per unit:
- *   unit  : size (MW)
- *   cost  : investment cost (€), stylised so a plant pays back in roughly 2–4 rounds of 1,000 hours
- *   avail : share of capacity that can produce in a round (wind and solar depend on the weather, drawn each round)
- *   fuel  : fuel price (€ per MWh of fuel, i.e. thermal)
- *   eff   : electrical efficiency (MWh electricity per MWh fuel)
+ * One plant of each type is what a player can get. Per type:
+ *   unit  : plant size (MW)
+ *   capex : investment cost (€ per kW)
+ *   fixed : fixed operation & maintenance, "opex" (€ per kW and year), paid whether or not the plant runs
+ *   flh   : typical full-load hours per year (used for the LCOE)
+ *   avail : share of the capacity that can produce in a round (wind and solar depend on the weather)
+ *   fuel  : fuel price (€ per MWh of fuel)
+ *   eff   : electrical efficiency
  *   ef    : emission factor of the fuel (t CO2 per MWh of fuel)
- *   vom   : variable operation & maintenance cost (€/MWh electricity)
- * The marginal cost follows from these and the game's CO2 price (see marginalCost).
+ *   vom   : variable operation & maintenance (€ per MWh of electricity)
  */
-export const DEFAULT_CATALOGUE = {
-  solar:   { unit: 100, cost: 8e6,   avail: [0.15, 0.7], fuel: 0,   eff: 1,    ef: 0,    vom: 0 },
-  wind:    { unit: 150, cost: 15e6,  avail: [0.2, 0.9],  fuel: 0,   eff: 1,    ef: 0,    vom: 0 },
-  nuclear: { unit: 500, cost: 85e6,  avail: [1, 1],      fuel: 3.3, eff: 0.33, ef: 0,    vom: 0 },
-  lignite: { unit: 400, cost: 36e6,  avail: [1, 1],      fuel: 4,   eff: 0.40, ef: 0.36, vom: 1 },
-  coal:    { unit: 300, cost: 18e6,  avail: [1, 1],      fuel: 9,   eff: 0.42, ef: 0.34, vom: 2 },
-  ccgt:    { unit: 250, cost: 7e6,   avail: [1, 1],      fuel: 33,  eff: 0.58, ef: 0.20, vom: 0 },
-  ocgt:    { unit: 100, cost: 2e6,   avail: [1, 1],      fuel: 33,  eff: 0.38, ef: 0.20, vom: 3 },
-  oil:     { unit: 50,  cost: 0.6e6, avail: [1, 1],      fuel: 45,  eff: 0.35, ef: 0.27, vom: 5 },
+export const CATALOGUE = {
+  solar:   { unit: 100, capex: 800,  fixed: 15, flh: 1000, avail: [0.15, 0.7], fuel: 0,   eff: 1,    ef: 0,    vom: 0 },
+  wind:    { unit: 150, capex: 1500, fixed: 40, flh: 2500, avail: [0.2, 0.9],  fuel: 0,   eff: 1,    ef: 0,    vom: 0 },
+  nuclear: { unit: 500, capex: 6000, fixed: 100, flh: 7500, avail: [1, 1],      fuel: 3.3, eff: 0.33, ef: 0,    vom: 0 },
+  lignite: { unit: 400, capex: 1700, fixed: 40, flh: 6500, avail: [1, 1],      fuel: 4,   eff: 0.40, ef: 0.36, vom: 1 },
+  coal:    { unit: 300, capex: 1500, fixed: 35, flh: 5500, avail: [1, 1],      fuel: 9,   eff: 0.42, ef: 0.34, vom: 2 },
+  ccgt:    { unit: 250, capex: 800,  fixed: 20, flh: 4000, avail: [1, 1],      fuel: 33,  eff: 0.58, ef: 0.20, vom: 0 },
+  ocgt:    { unit: 100, capex: 500,  fixed: 15, flh: 1000, avail: [1, 1],      fuel: 33,  eff: 0.38, ef: 0.20, vom: 3 },
 };
-export const DEFAULT_CO2_PRICE = 30; // €/t
 
-/** Marginal cost breakdown in €/MWh of electricity. */
-export function mcBreakdown(k, co2Price) {
+/** Marginal cost in €/MWh of electricity: fuel ÷ efficiency + CO₂ price × emission factor ÷ efficiency + variable O&M. */
+export function marginalCost(k, co2Price = CO2_PRICE) {
   const fuel = k.eff > 0 ? (k.fuel || 0) / k.eff : 0;
   const co2 = k.eff > 0 ? ((k.ef || 0) * co2Price) / k.eff : 0;
-  const vom = k.vom || 0;
-  return { fuel, co2, vom, total: Math.round((fuel + co2 + vom) * 10) / 10 };
+  return Math.round((fuel + co2 + (k.vom || 0)) * 10) / 10;
 }
-export const marginalCost = (k, co2Price) => mcBreakdown(k, co2Price).total;
 
 /**
- * Levelised cost of electricity within the game: marginal cost plus the investment
- * (minus what the plant is still worth at the end) spread over the energy the
- * plant could produce in the remaining rounds if it ran all the time.
+ * Everything a player is told about their plant.
+ *   mc    : marginal cost (€/MWh): the cost of one more MWh. This is what matters for the bid.
+ *   capex : investment (€), already spent
+ *   opex  : fixed operating cost (€ per year), paid whether the plant runs or not
+ *   lcoe  : levelised cost of electricity (€/MWh): marginal cost plus the yearly capital and fixed costs
+ *           spread over the energy produced in a typical year
  */
-export function gameLcoe(k, { mc, rounds, hours, salvage }) {
-  const avail = ((k.avail?.[0] ?? 1) + (k.avail?.[1] ?? 1)) / 2;
-  const energy = k.unit * avail * hours * Math.max(1, rounds);
-  const capital = (k.cost * (1 - salvage / 100)) / energy;
-  return { capital, energy, avail, total: mc + capital };
+export function plantFacts(tech) {
+  const k = CATALOGUE[tech];
+  const kw = k.unit * 1000;
+  const crf = (DISCOUNT_RATE * (1 + DISCOUNT_RATE) ** LIFETIME) / ((1 + DISCOUNT_RATE) ** LIFETIME - 1);
+  const capex = k.capex * kw;
+  const opex = k.fixed * kw;
+  const mc = marginalCost(k);
+  const mwhPerYear = k.unit * k.flh;
+  const lcoe = mc + (capex * crf + opex) / mwhPerYear;
+  return { tech, capacity: k.unit, mc, capex, opex, lcoe: Math.round(lcoe * 10) / 10, flh: k.flh, avail: k.avail };
 }
 
-/** Draw this round's availability for every technology with a variable output. */
-export function drawAvailability(catalogue, rand = Math.random) {
+/**
+ * A random plant for a new player. Types that are still rare in the market are drawn first,
+ * so a class gets a good mix of technologies instead of five wind farms.
+ */
+export function randomPlant(existingPlants, owner, rand = Math.random) {
+  const count = Object.fromEntries(TECH_ORDER.map((t) => [t, 0]));
+  for (const p of existingPlants) if (count[p.tech] !== undefined) count[p.tech]++;
+  const fewest = Math.min(...Object.values(count));
+  const options = TECH_ORDER.filter((t) => count[t] === fewest);
+  const tech = options[Math.floor(rand() * options.length)];
+  const id = `p${owner}`;
+  return { id, owner, name: TECH[tech].label, ...plantFacts(tech) };
+}
+
+/** Draw this round's availability for every technology (only wind and solar vary). */
+export function drawAvailability(rand = Math.random) {
   const out = {};
-  for (const [tech, c] of Object.entries(catalogue)) {
-    const [lo, hi] = c.avail || [1, 1];
+  for (const [tech, c] of Object.entries(CATALOGUE)) {
+    const [lo, hi] = c.avail;
     out[tech] = lo === hi ? lo : Math.round((lo + rand() * (hi - lo)) * 100) / 100;
   }
   return out;
 }
 
+/** Suggested demand for round r: a share of all installed capacity, varying a little from round to round. */
+const DEMAND_SHARE = [0.6, 0.7, 0.8, 0.65, 0.9];
+export function defaultDemand(game, r) {
+  const total = Object.values(game.plants || {}).reduce((s, p) => s + p.capacity, 0);
+  const share = DEMAND_SHARE[(r - 1) % DEMAND_SHARE.length];
+  return Math.max(10, Math.round((total * share) / 10) * 10);
+}
+
 /**
- * Clear the market for one representative hour, then scale money by `hours`.
+ * Clear the market for one hour.
  *
  * plants  : [{id, owner, tech, capacity, mc}]
  * bids    : {ownerId: {plantId: price}}
  * demand  : inelastic demand in MW
  * avail   : {tech: share of capacity available this round}
  * pricing : 'uniform' (pay-as-clear) or 'pab' (pay-as-bid)
- * missing : what to do with plants without a bid: 'withhold' | 'mc' | 'cap'
  *
  * Offers are sorted by price (the merit order) and accepted until demand is
  * met. The last accepted offer sets the clearing price. Offers at exactly the
  * marginal price share the remaining demand pro rata. If supply is short,
- * the price goes to the price cap.
+ * the price goes to the price cap. Plants without a bid are not offered.
  */
-export function clearMarket({ plants, bids, demand, avail = {}, hours = 1, priceCap, pricing = 'uniform', missing = 'withhold' }) {
+export function clearMarket({ plants, bids, demand, avail = {}, priceCap = PRICE_CAP, pricing = 'uniform' }) {
   const offers = [];
   const notOffered = [];
   for (const p of plants) {
     const available = p.capacity * (avail[p.tech] ?? 1);
-    let bid = bids?.[p.owner]?.[p.id];
-    let auto = false;
-    if (bid === undefined || bid === null || Number.isNaN(Number(bid))) {
-      if (missing === 'mc') { bid = p.mc; auto = true; }
-      else if (missing === 'cap') { bid = priceCap; auto = true; }
-      else { notOffered.push({ ...p, available }); continue; }
-    }
+    const bid = bids?.[p.owner]?.[p.id];
+    if (bid === undefined || bid === null || Number.isNaN(Number(bid))) { notOffered.push({ ...p, available }); continue; }
     if (available <= 0) { notOffered.push({ ...p, available, bid: Number(bid) }); continue; }
-    offers.push({ ...p, available, bid: Number(bid), auto });
+    offers.push({ ...p, available, bid: Number(bid) });
   }
   // Merit order; on equal prices the cheaper plant is drawn first in the chart.
   offers.sort((a, b) => a.bid - b.bid || a.mc - b.mc);
@@ -123,8 +148,8 @@ export function clearMarket({ plants, bids, demand, avail = {}, hours = 1, price
   const all = [...offers, ...notOffered.map((p) => ({ ...p, bid: p.bid ?? null, dispatched: 0 }))];
   for (const o of all) {
     const paid = pricing === 'pab' ? o.bid : price;
-    o.revenue = o.dispatched > 0 ? o.dispatched * paid * hours : 0;
-    o.cost = o.dispatched * o.mc * hours;
+    o.revenue = o.dispatched > 0 ? o.dispatched * paid : 0;
+    o.cost = o.dispatched * o.mc;
     o.profit = o.revenue - o.cost;
     const r = (perOwner[o.owner] ||= { revenue: 0, cost: 0, profit: 0, dispatched: 0 });
     r.revenue += o.revenue; r.cost += o.cost; r.profit += o.profit; r.dispatched += o.dispatched;
@@ -132,7 +157,7 @@ export function clearMarket({ plants, bids, demand, avail = {}, hours = 1, price
   const round2 = (x) => Math.round(x * 100) / 100;
   const clean = (o) => ({
     id: o.id, owner: o.owner, name: o.name, tech: o.tech, capacity: o.capacity, available: round2(o.available), mc: o.mc,
-    bid: o.bid ?? null, auto: !!o.auto, dispatched: round2(o.dispatched),
+    bid: o.bid ?? null, dispatched: round2(o.dispatched),
     revenue: Math.round(o.revenue), cost: Math.round(o.cost), profit: Math.round(o.profit),
   });
   return {
@@ -140,7 +165,6 @@ export function clearMarket({ plants, bids, demand, avail = {}, hours = 1, price
     demand: round2(demand),
     unserved: round2(unserved),
     pricing,
-    hours,
     offers: offers.map(clean),
     notOffered: all.slice(offers.length).map(clean),
     perOwner: Object.fromEntries(Object.entries(perOwner).map(([k, v]) =>
