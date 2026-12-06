@@ -32,7 +32,8 @@ Open <http://localhost:8000/host.html>, create a game, then open the join link i
 2. **GitHub Pages:** push the folder to a repository, then Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
 
 **Instructor guide:** [docs/instructor-guide.html](docs/instructor-guide.html) is a short slide deck (open it in a browser, arrow keys to move,
-Ctrl+P for a PDF) on how to run the game, what students see, what they should learn and where the data is stored.
+Ctrl+P for a PDF) that walks you through running one game in eight steps, from preparing the screens to deleting the data,
+and ends with questions to discuss with students.
 It follows Naegle, [*Ten simple rules for effective presentation slides*](https://doi.org/10.1371/journal.pcbi.1009554) (PLoS Comput Biol, 2021):
 one message per slide stated in its heading, few words, a screenshot on most slides, large high-contrast type, no animation,
 and the details in backup slides after the end.

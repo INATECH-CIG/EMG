@@ -7,14 +7,15 @@
 <script src="../js/hostlock.js" data-require></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
 <!--
-  Instructor guide as a slide deck. Plain HTML, no build step, opens by double-click.
+  Instructor guide as a slide deck. Plain HTML, no build step, opens in a browser.
   Keys: → / Space / PageDown next, ← / PageUp back, Home / End, F fullscreen. Print (Ctrl+P) gives one slide per page.
   Screenshots in docs/img are taken from a demo game; retake them after visible UI changes.
 
+  Purpose: walk a new instructor through running one game, step by step, and end with questions to discuss with students.
   Slide rules followed (Naegle KM, "Ten simple rules for effective presentation slides",
   PLoS Comput Biol 17(12): e1009554, 2021, https://doi.org/10.1371/journal.pcbi.1009554):
-  one idea per slide, about one minute each; the heading states the message; only essential points,
-  at most about six elements; short fragments instead of sentences; a picture on almost every slide;
+  one idea per slide, about one minute each; the heading states the message (here: what to do);
+  only essential points, at most about six elements; short fragments instead of sentences; a picture on almost every slide;
   large sans-serif type, high contrast, bold (not italics, underline or capitals) for emphasis;
   no animation; sources credited on the slide; detail kept in backup slides after the end.
   The details live in the README; the slides are the guide posts.
@@ -90,6 +91,20 @@
   kbd { font-family: inherit; font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .25em; padding: 0 .3em; background: #fff; color: var(--ink); }
   code { font-size: .9em; background: var(--sand); padding: 0 .25em; border-radius: .2em; }
   .title code { background: rgba(255, 255, 255, .18); color: #fff; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .7em 2.5%; list-style: none; padding: 0; margin: 0 0 .8em; counter-reset: s; }
+  .steps li { counter-increment: s; background: var(--sand-50); border: 1px solid var(--line); border-top: .3em solid var(--blue); border-radius: .45em; padding: .5em .7em; margin: 0; }
+  .steps li::before { content: "Step " counter(s); display: block; font-size: .75em; font-weight: 700; color: var(--blue); }
+  .steps li.y { border-top-color: #a88b00; background: #fffae0; }
+  .steps small { display: block; font-size: .78em; color: var(--muted); margin-top: .15em; }
+  .say { background: #eef7f4; border-left: .3em solid var(--green); border-radius: .4em; padding: .5em .8em; margin-bottom: .7em; }
+  .say::before { content: "Say to the class"; display: block; font-size: .75em; font-weight: 700; color: var(--green); }
+  .cols.qcols { grid-template-columns: 1.55fr 1fr; }
+  .q { list-style: none; font-size: .92em; padding: 0; margin: 0; counter-reset: q; }
+  .q li { counter-increment: q; position: relative; padding: .35em .5em .35em 2.3em; border-bottom: 1px solid var(--line); margin: 0; }
+  .q li::before { content: counter(q); position: absolute; left: .4em; top: .45em; width: 1.4em; height: 1.4em; border-radius: 50%;
+    background: var(--yellow); color: var(--dblue); display: grid; place-items: center; font-weight: 700; font-size: .85em; }
+  .q small { display: block; font-size: .78em; color: var(--muted); }
+  .slide.discuss::before { background: var(--yellow); }
   .src { margin-top: auto; font-size: .7em; color: var(--muted); }
   .foot { position: absolute; left: 5%; right: 5%; bottom: 1.4%; display: flex; justify-content: space-between; font-size: .62em; color: var(--muted); }
   .title .foot { color: #d8dbf0; }
@@ -117,149 +132,54 @@
 <section class="slide title on" aria-label="Slide 1: title">
   <p class="eyebrow">Instructor guide</p>
   <h1>⚡ Merit Order Game</h1>
-  <p class="sub">Each student runs one power plant and bids into a merit-order market.
-    In 30–45 minutes: <b>who sets the price, who earns, and why</b>.</p>
-  <p class="meta">Slides 1–11 before your first game; 12–14 are backup.<br>
+  <p class="sub">How to run one game in class, <b>step by step</b>, and what to discuss with your students afterwards.</p>
+  <p class="meta">Slides 2–12: the steps · 13–15: discussion questions · 16–18: backup<br>
     <kbd>→</kbd> / <kbd>←</kbd> move · <kbd>F</kbd> full screen · <kbd>Ctrl</kbd>+<kbd>P</kbd> PDF copy</p>
-  <div class="foot"><span>Merit Order Game</span><span>1 / 14</span></div>
+  <div class="foot"><span>Merit Order Game</span><span>1 / 18</span></div>
 </section>
 
 <!-- 2 -->
-<section class="slide" aria-label="Slide 2: learning goals">
-  <p class="eyebrow">Why play it</p>
-  <h2>Afterwards, students can explain who sets the price and who earns</h2>
-  <ol class="goals">
-    <li><b>Merit order:</b> cheapest offers first, last accepted sets the price</li>
-    <li><b>Bid marginal cost</b> under pay-as-clear</li>
-    <li><b>Fixed costs</b> (opex, capex) stay out of the bid</li>
-    <li><b>Inframarginal rent:</b> cheap plants earn most</li>
-    <li><b>Price drivers:</b> demand, weather, fuel, CO₂</li>
-    <li><b>Pay-as-bid:</b> everyone guesses the price</li>
+<section class="slide" aria-label="Slide 2: overview of the eight steps">
+  <p class="eyebrow">Overview</p>
+  <h2>One game takes eight steps and 30–45 minutes</h2>
+  <ol class="steps">
+    <li>Prepare screens and data<small>before class, 10 min</small></li>
+    <li>Create the game<small>1 min</small></li>
+    <li>Students join<small>3 min</small></li>
+    <li>Explain the plant card<small>3 min</small></li>
+    <li class="y">Set demand, open round<small>per round</small></li>
+    <li class="y">Collect bids, clear<small>1–2 min per round</small></li>
+    <li class="y">Discuss the result<small>5 min per round</small></li>
+    <li>Finish and delete data<small>2 min</small></li>
   </ol>
-  <div class="foot"><span>Learning goals</span><span>2 / 14</span></div>
+  <p>Steps 5–7 repeat for every round (default: <b>3 rounds</b>). The yellow <b>Next step</b> box on the host page always names the button to press.</p>
+  <div class="foot"><span>Overview</span><span>2 / 18</span></div>
 </section>
 
 <!-- 3 -->
-<section class="slide" aria-label="Slide 3: one or two screens">
-  <p class="eyebrow">Before class</p>
-  <h2>Two screens keep the live bids private</h2>
+<section class="slide" aria-label="Slide 3: step 1, prepare the screens">
+  <p class="eyebrow">Step 1 · Before class</p>
+  <h2>Unlock the host page and decide on one or two screens</h2>
   <div class="cols wide-left">
     <div>
+      <ol>
+        <li>Landing page → <b>Instructor</b> card → password (in the README)</li>
+        <li>Pick a screen setup:</li>
+      </ol>
       <div class="card"><h3>💻 + 📽️ Two screens (recommended)</h3>
-        <p>Laptop: controls and live bids<br>Projector: <b>Open projector screen</b></p></div>
+        <p><kbd>Win</kbd>+<kbd>P</kbd> → <b>Extend</b>. Laptop keeps the live bids private.</p></div>
       <div class="card y"><h3>📽️ One screen</h3>
-        <p>Host page becomes the class view<br>Bids hidden in a <b>Host only</b> panel</p></div>
-      <p>Switch any time on the host page.</p>
+        <p>Host page is the class view; bids stay in a closed <b>Host only</b> panel.</p></div>
     </div>
-    <figure><img class="shot" src="img/host-one-screen.png" alt="Host page in one-screen mode: a slim bar with the next step and demand on top, the market result below in large type"><figcaption>One-screen mode: host bar on top, class view below.</figcaption></figure>
+    <figure><img class="shot" src="img/host-one-screen.png" alt="Host page in one-screen mode: a slim bar with the next step and demand on top, the market result below in large type"><figcaption>One-screen mode: your controls in the bar on top.</figcaption></figure>
   </div>
-  <div class="foot"><span>Setup</span><span>3 / 14</span></div>
+  <div class="foot"><span>Step 1 · Prepare</span><span>3 / 18</span></div>
 </section>
 
 <!-- 4 -->
-<section class="slide" aria-label="Slide 4: create a game">
-  <p class="eyebrow">Step 1 · host.html</p>
-  <h2>Four choices create a game; the defaults work</h2>
-  <div class="cols wide-left">
-    <div>
-      <table>
-        <tr><th>Setting</th><th>Start with</th></tr>
-        <tr><td>Rounds</td><td><b>3</b></td></tr>
-        <tr><td>Pricing rule</td><td><b>Pay-as-clear</b></td></tr>
-        <tr><td>Computer players</td><td>Fill small classes</td></tr>
-        <tr><td>Screens</td><td>One or two</td></tr>
-      </table>
-      <p style="margin-top:.9em">Projector shows a 4-letter code and QR. Each student gets a random plant.</p>
-    </div>
-    <figure><img class="shot" src="img/host-create.png" alt="New game form with rounds, pricing rule, computer players and the one or two screens choice"></figure>
-  </div>
-  <div class="foot"><span>Create</span><span>4 / 14</span></div>
-</section>
-
-<!-- 5 -->
-<section class="slide" aria-label="Slide 5: running a round">
-  <p class="eyebrow">Step 2 · during class</p>
-  <h2>The yellow box always shows the next step</h2>
-  <div class="flow"><span>Students join</span><i>→</i><span class="y">Set demand · Open round</span><i>→</i><span>Students bid</span><i>→</i><span class="y">Close &amp; clear</span><i>→</i><span>Discuss</span><i>↺</i></div>
-  <div class="cols">
-    <figure><img class="shot" src="img/host-bidding.png" alt="Host page during bidding: next step box with close bidding button, bid counter, and a private table of every player's plant, marginal cost and live bid"><figcaption>Your laptop: every live bid and its mark-up (private).</figcaption></figure>
-    <ul>
-      <li><b>Demand:</b> lower it to leave expensive plants out</li>
-      <li><b>Weather:</b> wind and sun change every round</li>
-      <li>Give 1–2 minutes per bid</li>
-      <li>Tab closed? <code>host.html</code> → <b>Resume</b></li>
-    </ul>
-  </div>
-  <div class="foot"><span>Running the game</span><span>5 / 14</span></div>
-</section>
-
-<!-- 6 -->
-<section class="slide" aria-label="Slide 6: what students see">
-  <p class="eyebrow">The student's phone · play.html</p>
-  <h2>Students make one decision per round: a price</h2>
-  <div class="cols three">
-    <figure><img class="shot phone" src="img/student-lobby.png" alt="Student lobby: welcome text and the plant card with marginal cost, opex, capex, LCOE and CO2 emissions"><figcaption><b>Their plant</b> and its costs</figcaption></figure>
-    <figure><img class="shot phone" src="img/student-bid.png" alt="Bid form: demand, available capacity, pricing rule, marginal cost and one price field"><figcaption><b>One bid</b> in €/MWh</figcaption></figure>
-    <figure><img class="shot phone" src="img/student-results.png" alt="Result: profit of the round, merit-order chart with own plant highlighted, and a short explanation of what happened"><figcaption><b>Feedback:</b> why it ran (or not)</figcaption></figure>
-  </div>
-  <div class="foot"><span>Student view</span><span>6 / 14</span></div>
-</section>
-
-<!-- 7 -->
-<section class="slide" aria-label="Slide 7: the projector">
-  <p class="eyebrow">The projector · screen.html</p>
-  <h2>The projector shows public information only</h2>
-  <div class="cols wide-left">
-    <div>
-      <ul>
-        <li><b>Bidding:</b> who has bid, no prices</li>
-        <li><b>Results:</b> merit order, price, ranking</li>
-      </ul>
-      <div class="card"><h3>Reading the chart</h3>
-        <ul><li>Width = MW, height = bid</li><li>Left of demand line = dispatched</li><li>Dashed line = price for all</li></ul></div>
-    </div>
-    <figure><img class="shot crop" src="img/projector-results.png" alt="Projector results: clearing price, demand, price-setting plant, weather and the merit-order chart"></figure>
-  </div>
-  <div class="foot"><span>Projector view</span><span>7 / 14</span></div>
-</section>
-
-<!-- 8 -->
-<section class="slide" aria-label="Slide 8: debrief questions">
-  <p class="eyebrow">After each round</p>
-  <h2>Debrief with the chart on screen</h2>
-  <div class="cols wide-left">
-    <ul>
-      <li>Who set the price? What did it earn?</li>
-      <li>Nuclear bid low but earned most. Why?</li>
-      <li>Who bid too high and was left out?</li>
-      <li>Profit per hour, LCOE above price: build it?</li>
-      <li>Low wind: who gained?</li>
-    </ul>
-    <figure><img class="shot crop" src="img/projector-results.png" alt="Projector results with the merit-order chart, used as the basis for the debrief questions"></figure>
-  </div>
-  <div class="foot"><span>Debrief</span><span>8 / 14</span></div>
-</section>
-
-<!-- 9 -->
-<section class="slide" aria-label="Slide 9: sequence of games">
-  <p class="eyebrow">Next games</p>
-  <h2>Change one setting per game to teach one more idea</h2>
-  <table>
-    <tr><th>Game</th><th>Change</th><th>Lesson</th></tr>
-    <tr><td>1</td><td>Defaults, pay-as-clear</td><td>Bid your marginal cost</td></tr>
-    <tr><td>2</td><td>Pay-as-bid</td><td>Guessing the price</td></tr>
-    <tr><td>3</td><td>PyPSA 2020 vs 2025</td><td>Gas spike moves CCGT behind coal</td></tr>
-    <tr><td>4</td><td>CO₂ 30 → 100 €/t</td><td>Coal and lignite get expensive</td></tr>
-    <tr><td>5</td><td>Hide marginal cost</td><td>Bidding without knowing costs</td></tr>
-  </table>
-  <p style="margin-top:.9em">Settings for games 3–5: backup slides 12–13.</p>
-  <div class="foot"><span>Sequence of games</span><span>9 / 14</span></div>
-</section>
-
-<!-- 10 -->
-<section class="slide" aria-label="Slide 10: where the data is stored">
-  <p class="eyebrow">Data protection</p>
-  <h2>Game data sits in a Google Firebase database, open to anyone with the code</h2>
+<section class="slide" aria-label="Slide 4: step 1, know where the data goes">
+  <p class="eyebrow">Step 1 · Before class</p>
+  <h2>Know what is stored, so you can tell students</h2>
   <div class="data" role="img" aria-label="Students' phones and the host laptop both read and write the Firebase Realtime Database">
     <div class="box"><span class="ico" aria-hidden="true">📱</span><b>Students</b><p>Company name, bids</p></div>
     <span class="arrow" aria-hidden="true">⇄</span>
@@ -269,26 +189,208 @@
   </div>
   <ul>
     <li><b>Stored per game:</b> company names, plants, bids, results, times. No accounts, no e-mail.</li>
-    <li><b>No real names:</b> students get a suggested company name; anyone with the 4-letter code can read the game.</li>
-    <li><b>Delete after class:</b> <i>Delete game data</i> on the Game over panel. Locked after 4 hours anyway.</li>
+    <li><b>Open to anyone</b> with the 4-letter code, so: company names, <b>no real names</b>.</li>
+    <li><b>You delete it</b> after class (step 8). Locked after 4 hours anyway.</li>
   </ul>
-  <p class="src">Browser storage: student identity per tab; host settings in this browser. Local demo mode keeps everything in the browser. Details: README.</p>
-  <div class="foot"><span>Data</span><span>10 / 14</span></div>
+  <p class="src">Also: each device's IP address reaches Google when it loads the page. Local demo mode keeps everything in the browser. Details: README.</p>
+  <div class="foot"><span>Step 1 · Data</span><span>4 / 18</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide" aria-label="Slide 5: step 2, create the game">
+  <p class="eyebrow">Step 2 · host.html</p>
+  <h2>Keep the defaults and press Create game</h2>
+  <div class="cols wide-left">
+    <div>
+      <table>
+        <tr><th>Setting</th><th>First game</th></tr>
+        <tr><td>Rounds</td><td><b>3</b></td></tr>
+        <tr><td>Pricing rule</td><td><b>Pay-as-clear</b></td></tr>
+        <tr><td>Computer players</td><td>0 (add later if few students)</td></tr>
+        <tr><td>Screens</td><td>As chosen in step 1</td></tr>
+      </table>
+      <p style="margin-top:.9em">Leave <b>Advanced settings</b> closed for the first game (backup slide 16).</p>
+    </div>
+    <figure><img class="shot" src="img/host-create.png" alt="New game form with rounds, pricing rule, computer players and the one or two screens choice"></figure>
+  </div>
+  <div class="foot"><span>Step 2 · Create</span><span>5 / 18</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide" aria-label="Slide 6: step 3, students join">
+  <p class="eyebrow">Step 3 · Lobby</p>
+  <h2>Show the code and let students join with a company name</h2>
+  <div class="cols wide-left">
+    <div>
+      <ol>
+        <li><b>📽️ Open projector screen</b> → drag to projector → <kbd>F11</kbd></li>
+        <li>Students scan the QR or type the code</li>
+        <li>They keep the suggested name or invent one, <b>not their real name</b></li>
+        <li>Fewer than ~6 players? <b>+ Add computer player</b></li>
+      </ol>
+      <p>Each player gets a random plant; the game mixes the types.</p>
+    </div>
+    <figure><img class="shot" src="img/projector-lobby.png" alt="Projector lobby: game code RHLH in large letters, join link, QR code and the list of players with their plants"></figure>
+  </div>
+  <div class="foot"><span>Step 3 · Join</span><span>6 / 18</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide" aria-label="Slide 7: step 4, explain the plant card">
+  <p class="eyebrow">Step 4 · Before round 1</p>
+  <h2>Explain the plant card and the one decision students make</h2>
+  <div class="cols three">
+    <div>
+      <div class="say">You own one plant. Each round you name one price in €/MWh.</div>
+      <div class="say">Cheapest offers run first; the last one needed sets the price.</div>
+      <div class="say">Profit = (price − marginal cost) × MWh.</div>
+    </div>
+    <figure><img class="shot phone" src="img/student-lobby.png" alt="Student lobby: welcome text and the plant card with marginal cost, opex, capex, LCOE and CO2 emissions"><figcaption><b>Plant card</b></figcaption></figure>
+    <figure><img class="shot phone" src="img/student-bid.png" alt="Bid form: demand, available capacity, pricing rule, marginal cost and one price field"><figcaption><b>Bid form:</b> one price</figcaption></figure>
+  </div>
+  <div class="foot"><span>Step 4 · Explain</span><span>7 / 18</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide" aria-label="Slide 8: step 5, set demand and open the round">
+  <p class="eyebrow">Step 5 · Every round</p>
+  <h2>Set the demand, then open the round</h2>
+  <div class="cols wide-left">
+    <div>
+      <ol>
+        <li>Check <b>Round demand (MW)</b>: the suggestion works</li>
+        <li><b>Start game: open round 1</b> (later: <b>Open round 2</b>, …)</li>
+      </ol>
+      <div class="card"><h3>Demand changes the lesson</h3>
+        <ul><li>Lower: expensive plants left out</li><li>Higher: peakers pulled in, price rises</li></ul></div>
+      <p>Wind and sun availability change by themselves each round.</p>
+    </div>
+    <figure><img class="shot crop" src="img/host-lobby.png" alt="Host lobby: next step box 'Wait for players, then start' with the round 1 demand field and the Start game button"></figure>
+  </div>
+  <div class="foot"><span>Step 5 · Open round</span><span>8 / 18</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide" aria-label="Slide 9: step 6, collect bids and clear the market">
+  <p class="eyebrow">Step 6 · Every round</p>
+  <h2>Wait for the bids, then close bidding and clear the market</h2>
+  <div class="cols">
+    <figure><img class="shot" src="img/host-bidding.png" alt="Host page during bidding: next step box with close bidding button, bid counter, and a private table of every player's plant, marginal cost and live bid"><figcaption>Your laptop only: every live bid and its mark-up.</figcaption></figure>
+    <ul>
+      <li>Allow <b>1–2 minutes</b></li>
+      <li>Watch <b>“x of y bids in”</b></li>
+      <li>Press <b>Close bidding &amp; clear market</b></li>
+      <li>No bid = not offered this round</li>
+      <li>Keep this tab open: it clears the market</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Step 6 · Clear</span><span>9 / 18</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide" aria-label="Slide 10: step 7, discuss the round">
+  <p class="eyebrow">Step 7 · Every round</p>
+  <h2>Read the chart with the class before the next round</h2>
+  <div class="cols wide-left">
+    <div>
+      <div class="card"><h3>Reading the chart</h3>
+        <ul><li>Width = MW, height = bid</li><li>Left of demand line = dispatched</li><li>Dashed line = price for all</li></ul></div>
+      <ul>
+        <li>Who set the price? What did it earn?</li>
+        <li>Who bid too high and was left out?</li>
+        <li>Who earned most, with a low bid?</li>
+      </ul>
+    </div>
+    <figure><img class="shot crop" src="img/projector-results.png" alt="Projector results: clearing price, demand, price-setting plant, weather and the merit-order chart"></figure>
+  </div>
+  <div class="foot"><span>Step 7 · Discuss</span><span>10 / 18</span></div>
 </section>
 
 <!-- 11 -->
-<section class="slide title" aria-label="Slide 11: ready to host">
-  <p class="eyebrow">Ready to host</p>
-  <h2>You know what the game does and where its data goes</h2>
-  <p class="sub">Open the host page, pick rounds, pricing and screens, and press <b>Create game</b>.</p>
-  <p class="meta"><a href="../host.html">Host a game →</a> · Backup slides follow.</p>
-  <div class="foot"><span>Ready to host</span><span>11 / 14</span></div>
+<section class="slide" aria-label="Slide 11: step 8, finish and delete the data">
+  <p class="eyebrow">Step 8 · After the last round</p>
+  <h2>Show the final ranking, then delete the game data</h2>
+  <div class="flow"><span>Finish game and show final ranking</span><i>→</i><span>Download results (CSV)</span><i>→</i><span class="y">Delete game data</span></div>
+  <ul>
+    <li><b>Ranking</b> on the projector: total profit over all rounds</li>
+    <li><b>CSV</b> (optional) stays on your laptop; <code>analysis/merit_order_from_game.py</code> plots it</li>
+    <li><b>Delete game data</b> after the discussion: names, bids, results removed; student screens go blank</li>
+    <li>Forgot? Opening <code>host.html</code> later deletes your games older than 4 hours</li>
+  </ul>
+  <p><a href="../host.html">Host a game →</a></p>
+  <div class="foot"><span>Step 8 · Finish</span><span>11 / 18</span></div>
 </section>
 
-<!-- 12 backup -->
-<section class="slide backup" aria-label="Slide 12, backup: advanced settings">
-  <p class="eyebrow">Backup · Advanced settings</p>
-  <h2>Real PyPSA cost data in one click</h2>
+<!-- 12 -->
+<section class="slide" aria-label="Slide 12: next games">
+  <p class="eyebrow">Next games</p>
+  <h2>Change one setting per game to add one idea</h2>
+  <table>
+    <tr><th>Game</th><th>Change in step 2</th><th>Students see</th></tr>
+    <tr><td>1</td><td>Defaults, pay-as-clear</td><td>Bidding marginal cost is safe</td></tr>
+    <tr><td>2</td><td>Pricing rule: pay-as-bid</td><td>Everyone guesses the price</td></tr>
+    <tr><td>3</td><td>PyPSA 2020 vs 2025</td><td>Gas spike moves CCGT behind coal</td></tr>
+    <tr><td>4</td><td>CO₂ 30 → 100 €/t</td><td>Coal and lignite get expensive</td></tr>
+    <tr><td>5</td><td>Hide marginal cost</td><td>Bidding without knowing costs</td></tr>
+  </table>
+  <p style="margin-top:.9em">Games 3–5 use <b>Advanced settings</b>: backup slides 16–17.</p>
+  <div class="foot"><span>Next games</span><span>12 / 18</span></div>
+</section>
+
+<!-- 13 -->
+<section class="slide discuss" aria-label="Slide 13: discussion, who earns">
+  <p class="eyebrow">Discuss with students · 1 of 3</p>
+  <h2>Who earns in a merit-order market, and is that fair?</h2>
+  <div class="cols qcols">
+    <ol class="q">
+      <li>Wind and nuclear earned most while gas set the price. Windfall, or fair return on capex?</li>
+      <li>Who pays the clearing price in the end?</li>
+      <li>The price-setting plant earns nothing above cost. Who keeps it open?</li>
+      <li>Profitable every hour, but LCOE above the price: would you build it?</li>
+    </ol>
+    <figure><img class="shot crop" src="img/projector-results.png" alt="Projector results with the merit-order chart, used as the basis for the discussion"></figure>
+  </div>
+  <p class="src">Real case for Q1: in 2022 the EU capped market revenues of inframarginal plants at 180 €/MWh (Council Regulation (EU) 2022/1854).</p>
+  <div class="foot"><span>Discussion</span><span>13 / 18</span></div>
+</section>
+
+<!-- 14 -->
+<section class="slide discuss" aria-label="Slide 14: discussion, market design">
+  <p class="eyebrow">Discuss with students · 2 of 3</p>
+  <h2>Would another market design give a lower or fairer price?</h2>
+  <div class="cols qcols">
+    <ol class="q">
+      <li>Did pay-as-bid lower the price in game 2? Why not?</li>
+      <li>Who bid above marginal cost and still won? Skill, luck or market power?</li>
+      <li>One company owns all gas plants. What could it do with its bids?</li>
+      <li>Only wind and solar at 0 €/MWh: what sets the price, and how is capex paid?</li>
+    </ol>
+    <figure><img class="shot" src="img/host-bidding.png" alt="Host table of live bids with each player's marginal cost and mark-up, useful to show who bid above cost"><figcaption>Mark-ups from your host table (show after the game).</figcaption></figure>
+  </div>
+  <div class="foot"><span>Discussion</span><span>14 / 18</span></div>
+</section>
+
+<!-- 15 -->
+<section class="slide discuss" aria-label="Slide 15: discussion, limits of the game">
+  <p class="eyebrow">Discuss with students · 3 of 3</p>
+  <h2>What does the game leave out, and does it matter?</h2>
+  <div class="cols qcols">
+    <ol class="q">
+      <li>Demand was fixed. What changes if consumers react to the price?</li>
+      <li>One hour, one zone: no grid limits, storage, start-up or ramping costs</li>
+      <li>Every bidder knew their costs. Do real firms? Does it matter?</li>
+      <li>Where do the cost numbers come from? How sure are they? (backup 16–17)</li>
+      <li>What one feature would you add, and what would the game lose?</li>
+    </ol>
+    <figure><img class="shot phone" src="img/student-results.png" alt="Student result: profit of the round, merit-order chart with own plant highlighted, and a short explanation of what happened" style="max-height:calc(100% - 1em)"></figure>
+  </div>
+  <div class="foot"><span>Discussion</span><span>15 / 18</span></div>
+</section>
+
+<!-- 16 backup -->
+<section class="slide backup" aria-label="Slide 16, backup: advanced settings">
+  <p class="eyebrow">Backup · Advanced settings (step 2)</p>
+  <h2>Load real PyPSA cost data in three steps</h2>
   <div class="cols wide-left">
     <div>
       <ol>
@@ -301,12 +403,12 @@
     <figure><img class="shot crop-adv" src="img/host-advanced.png" alt="Advanced settings: data set PyPSA 2030 with CO2 price, discount rate and spread, the technology table and the merit-order preview"></figure>
   </div>
   <p class="src">Cost data: PyPSA technology-data (CC-BY-4.0), github.com/PyPSA/technology-data.</p>
-  <div class="foot"><span>Backup</span><span>12 / 14</span></div>
+  <div class="foot"><span>Backup</span><span>16 / 18</span></div>
 </section>
 
-<!-- 13 backup -->
-<section class="slide backup" aria-label="Slide 13, backup: the How? calculator">
-  <p class="eyebrow">Backup · Advanced settings</p>
+<!-- 17 backup -->
+<section class="slide backup" aria-label="Slide 17, backup: the How? calculator">
+  <p class="eyebrow">Backup · Advanced settings (step 2)</p>
   <h2>🧮 How? shows where each cost comes from</h2>
   <div class="cols wide-left">
     <div>
@@ -321,13 +423,13 @@
     <figure><img class="shot" src="img/host-calculator.png" alt="The How? calculator for gas CCGT: inputs with their PyPSA sources on the left, marginal cost, capex, opex and LCOE with their formulas on the right"></figure>
   </div>
   <p class="src">Inputs and their sources: PyPSA technology-data (CC-BY-4.0).</p>
-  <div class="foot"><span>Backup</span><span>13 / 14</span></div>
+  <div class="foot"><span>Backup</span><span>17 / 18</span></div>
 </section>
 
-<!-- 14 backup -->
-<section class="slide backup" aria-label="Slide 14, backup: troubleshooting">
+<!-- 18 backup -->
+<section class="slide backup" aria-label="Slide 18, backup: troubleshooting">
   <p class="eyebrow">Backup · On the day</p>
-  <h2>Most problems fix themselves with Resume or a lower demand</h2>
+  <h2>Most problems are fixed by Resume or a lower demand</h2>
   <table>
     <tr><th>Problem</th><th>Fix</th></tr>
     <tr><td>Stuck on “Loading…”</td><td>Check <code>js/config.js</code>; <kbd>Ctrl</kbd>+<kbd>F5</kbd></td></tr>
@@ -337,13 +439,13 @@
     <tr><td>Price at 300 €/MWh</td><td>Demand above supply: lower it</td></tr>
   </table>
   <div class="card y" style="margin-top:.9em"><b>Keep the host page open:</b> it clears the market and runs the computer players.</div>
-  <div class="foot"><span>Backup</span><span>14 / 14</span></div>
+  <div class="foot"><span>Backup</span><span>18 / 18</span></div>
 </section>
 </main>
 
 <nav aria-label="Slides">
   <button type="button" id="prev" aria-label="Previous slide">←</button>
-  <output id="count" aria-live="polite">1 / 14</output>
+  <output id="count" aria-live="polite">1 / 18</output>
   <button type="button" id="next" aria-label="Next slide">→</button>
   <button type="button" id="full" aria-label="Full screen">⛶</button>
 </nav>
