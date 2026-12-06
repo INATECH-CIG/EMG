@@ -98,8 +98,8 @@ Students who reload keep their identity (it is stored per browser tab).
 |---|---|---|
 | Number of rounds | 3 | |
 | Pricing rule | Pay-as-clear | **Pay-as-bid** pays every accepted plant its own bid. Try it in a second game. |
-| Computer players | 0 | They get a plant like the students. More can be added in the lobby or between rounds. |
-| How computer players bid | Mixed | *Competitive* bids marginal cost. *Random* bids anything from 0 to about twice the marginal cost. |
+| Computer players | 5 | 0 to 40. They get a plant like the students. More can be added (up to 40) in the lobby or between rounds. |
+| How computer players bid | Competitive | *Competitive* bids marginal cost. *Mixed* alternates competitive and random. *Random* bids anything from 0 to about twice the marginal cost. Players added in the lobby bid competitively; change each one in the lobby list. |
 
 ### Advanced settings (optional)
 

@@ -6,6 +6,9 @@ import { roundKey, values, owners } from './ui.js';
 export const AI_NAMES = ['Volta Power', 'Ampère Energie', 'Watt & Co', 'Faraday Werke', 'Ohm Utilities', 'Joule Energy',
   'Kirchhoff Strom', 'Siemens Light', 'Hertz Generation', 'Coulomb Power'];
 
+/** Most computer players a game can have. */
+export const MAX_AI = 40;
+
 export const AI_STRATEGIES = {
   competitive: 'bids its marginal cost',
   random: 'bids a random price',

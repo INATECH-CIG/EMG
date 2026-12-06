@@ -1,5 +1,5 @@
 import { getStore, mode, GAME_MAX_AGE_H, rememberOwnGame, deleteGame, sweepOwnGames } from './store.js';
-import { AI_STRATEGIES, makeAi, aiBids } from './ai.js';
+import { AI_STRATEGIES, MAX_AI, makeAi, aiBids } from './ai.js';
 import {
   TECH, TECH_ORDER, FACTS, PRICE_CAP, CO2_PRICE, DISCOUNT_RATE, DATA_SOURCES, PYPSA_META, randomPlant, drawAvailability, clearMarket,
   defaultDemand, defaultTechSettings, plantSlots, techParams, paramSource, deriveFacts, lcoe, extraValue,
@@ -82,12 +82,13 @@ function renderCreate() {
           <option value="pab">Pay-as-bid</option></select>
           <p class="field-help" id="pricing-help">Pay-as-clear: everyone gets the clearing price. Pay-as-bid: everyone gets their own bid.</p></div>
         <div><label for="nai">Computer players</label>
-          <input id="nai" type="number" inputmode="numeric" min="0" max="10" value="0" aria-describedby="nai-help">
-          <p class="field-help" id="nai-help">Optional. You can add more in the lobby.</p></div>
+          <input id="nai" type="number" inputmode="numeric" min="0" max="${MAX_AI}" value="5" aria-describedby="nai-help">
+          <p class="field-help" id="nai-help">0 to ${MAX_AI}. You can add or remove them in the lobby.</p></div>
         <div><label for="aistrat">How computer players bid</label><select id="aistrat" aria-describedby="aistrat-help">
+          <option value="competitive" selected>Competitive</option>
           <option value="mixed">Mixed</option>
-          ${Object.keys(AI_STRATEGIES).map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>
-          <p class="field-help" id="aistrat-help">${['Mixed: marginal cost and random, in turn.', ...Object.entries(AI_STRATEGIES).map(([k, v]) => `${k[0].toUpperCase() + k.slice(1)}: ${esc(v)}`)].join(' ')}</p></div>
+          <option value="random">Random</option></select>
+          <p class="field-help" id="aistrat-help">Competitive: ${esc(AI_STRATEGIES.competitive)}. Mixed: marginal cost and random, in turn. Random: ${esc(AI_STRATEGIES.random)}.</p></div>
       </div>
       <fieldset class="screens"><legend>How will you show the game?</legend>
         ${screenChoice('two', `${ico('💻')} + ${ico('📽️')} Two screens`, 'Your laptop shows the controls and the live bids. A second window on the projector shows only the public view. Windows + P → <i>Extend</i>, drag the window to the projector, press F11.')}
@@ -122,7 +123,7 @@ function renderCreate() {
     const participants = {};
     const plants = {};
     const strategies = Object.keys(AI_STRATEGIES);
-    for (let i = 0; i < Math.min(10, Math.max(0, +$('#nai').value || 0)); i++) {
+    for (let i = 0; i < Math.min(MAX_AI, Math.max(0, Math.floor(+$('#nai').value) || 0)); i++) {
       const s = $('#aistrat').value === 'mixed' ? strategies[i % strategies.length] : $('#aistrat').value;
       const id = `ai${i + 1}`;
       const plant = randomPlant(Object.values(plants), id, config);
@@ -741,15 +742,15 @@ function runAi() {
 }
 
 async function addAi() {
-  const strategies = Object.keys(AI_STRATEGIES);
   const n = owners(game).filter((id) => game.participants[id].ai).length;
+  if (n >= MAX_AI) { alert(`At most ${MAX_AI} computer players.`); return; }
   let k = n + 1;
   while (game.participants?.[`ai${k}`]) k++;
   const id = `ai${k}`;
   const plant = randomPlant(values(game.plants), id, game.config);
   if (!plant) { alert('No plant left: every technology has reached its maximum number of plants.'); return; }
   await store.update(gamePath(), {
-    [`participants/${id}`]: makeAi(n, strategies[n % strategies.length]),
+    [`participants/${id}`]: makeAi(n, 'competitive'),
     [`plants/${plant.id}`]: plant,
   });
 }
