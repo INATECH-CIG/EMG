@@ -32,7 +32,31 @@ Open <http://localhost:8000/host.html>, create a game, then open the join link i
 2. **GitHub Pages:** push the folder to a repository, then Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
 
 **Instructor guide:** [docs/instructor-guide.html](docs/instructor-guide.html) is a short slide deck (open it in a browser, arrow keys to move,
-Ctrl+P for a PDF) on how to run the game, what students see and what they should learn.
+Ctrl+P for a PDF) on how to run the game, what students see, what they should learn and where the data is stored.
+It follows Naegle, [*Ten simple rules for effective presentation slides*](https://doi.org/10.1371/journal.pcbi.1009554) (PLoS Comput Biol, 2021):
+one message per slide stated in its heading, few words, a screenshot on most slides, large high-contrast type, no animation,
+and the details in backup slides after the end.
+
+## Instructor password
+
+`host.html` asks for a password once per browser: **`EMG-INATECH`**. It is printed on slide 11 of the instructor guide, right after
+the slide on where the data is stored. It is **not a security measure** (it is in this README and in [js/host.js](js/host.js));
+its only purpose is that a new host reads what the game does and where the players' data goes before running a game.
+To change it, edit `HOST_PASSWORD` in [js/host.js](js/host.js) and slide 11 of the guide. To be asked again, clear the
+`mog_host_unlocked` key in the browser's local storage.
+
+## Where the data is stored
+
+* **Firebase Realtime Database (Google).** Everything a game needs: settings, the names students type, their plants, bids, results and
+  timestamps, under `games/<CODE>`. The region is part of `databaseURL` in [js/config.js](js/config.js); this copy uses
+  `europe-west1` (Belgium). No accounts, no e-mail addresses.
+* **Open per game code.** The [rules](database.rules.json) let anyone who knows a 4-letter code read and write that game. Ask students for
+  first names or nicknames.
+* **Kept until you delete it.** Remove old games in the Firebase console (the `games` node).
+* **In the browser.** A student's identity is in `sessionStorage` of their tab. The host's browser keeps the last game code, the advanced
+  settings, the screen choice, text size, theme and the password unlock in `localStorage`. In local demo mode (`firebaseConfig = null`)
+  the whole game lives in `localStorage` and never leaves the computer.
+* **CSV download.** `Download results (CSV)` saves a file on the host's computer only.
 
 ## Running the game in class
 

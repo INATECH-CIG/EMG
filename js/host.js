@@ -978,5 +978,38 @@ function playersTable() {
     <tbody>${rows.join('')}</tbody></table></div></div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Instructor password
+// ---------------------------------------------------------------------------
+// Not a security measure (the password is in the README and the instructor guide, and anyone can read this file).
+// It only makes sure a new host has read what the game does and where its data is stored before running it.
+const HOST_PASSWORD = 'EMG-INATECH';
+const UNLOCK_KEY = 'mog_host_unlocked';
+
+function renderGate(next) {
+  app.innerHTML = `
+    <form class="card narrow" id="gate" novalidate style="max-width:34rem;margin:2rem auto">
+      <h1>Instructor password</h1>
+      <p>Please read the <a href="docs/instructor-guide.html" target="_blank" rel="noopener">instructor guide<span class="sr-only"> (opens in a new tab)</span></a>
+        before you host a game. It explains what the game does and <b>where the players' data is stored</b>. The password is on slide 11, after the slide on data storage.</p>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="off" required aria-describedby="pw-msg">
+      <p class="field-help" id="pw-msg" role="status" aria-live="polite"></p>
+      <p style="margin-top:1rem"><button class="big" type="submit">Continue</button></p>
+    </form>`;
+  $('#pw').focus();
+  $('#gate').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if ($('#pw').value.trim().toUpperCase() === HOST_PASSWORD) {
+      localStorage.setItem(UNLOCK_KEY, '1');
+      next();
+    } else {
+      $('#pw-msg').innerHTML = '<span class="neg">Wrong password. It is on slide 11 of the instructor guide.</span>';
+      $('#pw').select();
+    }
+  });
+}
+
 // Start (at the end, so every constant above is defined).
-if (code) start(); else renderCreate();
+const boot = () => (code ? start() : renderCreate());
+if (localStorage.getItem(UNLOCK_KEY) === '1') boot(); else renderGate(boot);
