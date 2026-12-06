@@ -1,5 +1,5 @@
 // Player app: one plant, one bid per round. A status bar on top, everything else in one scrolling view.
-import { getStore, mode, randomId } from './store.js';
+import { getStore, mode, randomId, GAME_MAX_AGE_H } from './store.js';
 import { TECH, randomPlant } from './market.js';
 import { meritOrderChart } from './charts.js';
 import {
@@ -25,7 +25,7 @@ const gamePath = `games/${code}`;
 $('#hdr-game').textContent = code;
 store.subscribe(gamePath, (g) => {
   game = g;
-  if (!g) { showMessage(`<div class="card"><h2>Game “${esc(code)}” not found</h2><p>Check the code with your instructor.</p><p><a href="index.html">Back</a></p></div>`); return; }
+  if (!g) { showMessage(`<div class="card"><h2>Game “${esc(code)}” not found</h2><p>Check the code with your instructor. Games are deleted after class, or ${GAME_MAX_AGE_H} hours after they start.</p><p><a href="index.html">Back</a></p></div>`); return; }
   if (outdatedGameMessage(g)) { showMessage(outdatedGameMessage(g)); return; }
   if (!(me && g.participants?.[me.id])) { if (viewKey !== 'join') renderJoin(); return; }
   render();
@@ -46,6 +46,21 @@ function toast(msg) {
 }
 
 // ---------------------------------------------------------------------------
+// Suggested company names, so students needn't type their real name (data minimisation).
+const NAME_ADJ = ['Bright', 'Swift', 'Bold', 'Calm', 'Clever', 'Golden', 'Silver', 'Green', 'Blue', 'Sunny', 'Windy', 'Stormy',
+  'Quiet', 'Mighty', 'Lucky', 'Rapid', 'Steady', 'Brave', 'Polar', 'Northern', 'Coastal', 'Alpine', 'Electric', 'Cosmic',
+  'Crystal', 'Amber', 'Iron', 'Copper'];
+const NAME_NOUN = ['Turbine', 'Dynamo', 'Volt', 'Watt', 'Spark', 'Grid', 'Current', 'Generator', 'Circuit', 'Pylon', 'Battery',
+  'Beacon', 'Comet', 'Falcon', 'Otter', 'Badger', 'Fox', 'Lynx', 'Heron', 'Owl'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+function suggestName(taken) {
+  for (let i = 0; i < 50; i++) {
+    const n = `${pick(NAME_ADJ)} ${pick(NAME_NOUN)} Power`;
+    if (!taken.has(n.toLowerCase())) return n;
+  }
+  return `Company ${randomId(3).toUpperCase()}`;
+}
+
 function renderJoin() {
   viewKey = 'join';
   $('#status').innerHTML = '';
@@ -54,11 +69,23 @@ function renderJoin() {
     <form class="card" id="join">
       <h1>Join the market</h1>
       <p class="muted">Game ${esc(code)}. You will get a power plant and sell its electricity in the market.</p>
-      <label for="name">Your name</label>
-      <input id="name" required maxlength="28" autocomplete="off" placeholder="e.g. Anna">
+      <label for="name">Your company name</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <input id="name" required maxlength="28" autocomplete="off" aria-describedby="name-help" style="flex:1 1 auto">
+        <button type="button" class="secondary" id="name-new" aria-label="Suggest another company name">${ico('🎲')} Another</button>
+      </div>
+      <p class="field-help" id="name-help">We suggest a name. You can change it, but please don't use your real name: everyone in the game and on the projector sees it.</p>
       <p><button class="big" type="submit">Get my power plant</button></p>
+      <p class="small muted">${mode === 'local'
+    ? 'Data protection: in demo mode everything stays in this browser.'
+    : `Data protection: your company name and your bids are stored in a Google Firebase database in the EU for this game only.
+        They are deleted after class, and the game is locked ${GAME_MAX_AGE_H} hours after it starts. No account, no e-mail.`}</p>
     </form></div>`;
+  const taken = () => new Set(values(game.participants).map((p) => p.name.toLowerCase()));
+  $('#name').value = suggestName(taken());
+  $('#name-new').onclick = () => { $('#name').value = suggestName(taken()); announce(`Suggested name: ${$('#name').value}`); $('#name').focus(); };
   $('#name').focus();
+  $('#name').select();
   $('#join').onsubmit = async (e) => {
     e.preventDefault();
     const name = $('#name').value.trim().slice(0, 28);

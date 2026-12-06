@@ -261,16 +261,16 @@
   <p class="eyebrow">Data protection</p>
   <h2>Game data sits in a Google Firebase database, open to anyone with the code</h2>
   <div class="data" role="img" aria-label="Students' phones and the host laptop both read and write the Firebase Realtime Database">
-    <div class="box"><span class="ico" aria-hidden="true">📱</span><b>Students</b><p>Name, bids</p></div>
+    <div class="box"><span class="ico" aria-hidden="true">📱</span><b>Students</b><p>Company name, bids</p></div>
     <span class="arrow" aria-hidden="true">⇄</span>
     <div class="box db"><span class="ico" aria-hidden="true">☁️</span><b>Firebase Realtime Database</b><p>Google · region set in <code style="background:rgba(255,255,255,.18);color:#fff">js/config.js</code><br>(this copy: europe-west1, Belgium)</p></div>
     <span class="arrow" aria-hidden="true">⇄</span>
     <div class="box"><span class="ico" aria-hidden="true">💻</span><b>Host laptop</b><p>Runs the market, CSV download</p></div>
   </div>
   <ul>
-    <li><b>Stored per game:</b> typed names, plants, bids, results, times. No accounts, no e-mail.</li>
-    <li><b>Ask for first names or nicknames:</b> anyone with the 4-letter code can read the game.</li>
-    <li><b>Kept until deleted:</b> remove old games in the Firebase console.</li>
+    <li><b>Stored per game:</b> company names, plants, bids, results, times. No accounts, no e-mail.</li>
+    <li><b>No real names:</b> students get a suggested company name; anyone with the 4-letter code can read the game.</li>
+    <li><b>Delete after class:</b> <i>Delete game data</i> on the Game over panel. Locked after 4 hours anyway.</li>
   </ul>
   <p class="src">Browser storage: student identity per tab; host settings in this browser. Local demo mode keeps everything in the browser. Details: README.</p>
   <div class="foot"><span>Data</span><span>10 / 14</span></div>

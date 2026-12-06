@@ -13,7 +13,7 @@ $('#hdr-game').textContent = `Game ${code}`;
 textScale(true);
 
 store.subscribe(`games/${code}`, (game) => {
-  if (!game) { app.innerHTML = `<div class="card"><h2>Game ${esc(code)} not found</h2></div>`; return; }
+  if (!game) { app.innerHTML = `<div class="card"><h2>Game ${esc(code)} not found</h2><p>It may have been deleted at the end of class.</p></div>`; return; }
   if (outdatedGameMessage(game)) { app.innerHTML = outdatedGameMessage(game); return; }
   const { phase, round } = game.meta;
   $('#hdr-phase').textContent = round ? `Round ${round} / ${game.config.rounds} · ${PHASE_LABEL[phase]}` : PHASE_LABEL[phase];

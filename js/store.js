@@ -6,6 +6,36 @@ import { firebaseConfig } from './config.js';
 
 export const mode = firebaseConfig ? 'firebase' : 'local';
 
+// Data protection: a game is locked 4 hours after it was created (database.rules.json uses the same
+// 14400000 ms) and the host's browser deletes the games it made once they are that old (sweepOwnGames).
+export const GAME_MAX_AGE_H = 4;
+export const GAME_MAX_AGE_MS = GAME_MAX_AGE_H * 3600 * 1000;
+const OWN_GAMES_KEY = 'mog_host_games';   // { CODE: createdAt } of the games this browser created
+
+const ownGames = () => { try { return JSON.parse(localStorage.getItem(OWN_GAMES_KEY)) || {}; } catch { return {}; } };
+const saveOwnGames = (g) => localStorage.setItem(OWN_GAMES_KEY, JSON.stringify(g));
+
+export function rememberOwnGame(code, createdAt) {
+  saveOwnGames({ ...ownGames(), [code]: createdAt });
+}
+
+/** Delete one game from the database and forget it in this browser. */
+export async function deleteGame(store, code) {
+  await store.set(`games/${code}`, null);
+  const g = ownGames();
+  delete g[code];
+  saveOwnGames(g);
+  if (localStorage.getItem('mog_host_last') === code) localStorage.removeItem('mog_host_last');
+}
+
+/** Delete the games this browser created that are older than GAME_MAX_AGE_H. The rules allow deleting expired games. */
+export async function sweepOwnGames(store) {
+  const old = Object.entries(ownGames()).filter(([, t]) => !(t > Date.now() - GAME_MAX_AGE_MS));
+  for (const [code] of old) {
+    try { await deleteGame(store, code); } catch (e) { console.warn(`Could not delete old game ${code}`, e); }
+  }
+}
+
 let storePromise = null;
 export function getStore() {
   if (!storePromise) storePromise = mode === 'firebase' ? firebaseStore() : Promise.resolve(localStore());
@@ -65,10 +95,16 @@ function localStore() {
 /** Show an error on the page instead of leaving it on "Loading…". */
 export function showFatal(err) {
   const msg = String(err?.message || err);
-  const hint = /permission.denied/i.test(msg)
-    ? 'Firebase refused access. Check that the rules from <code>database.rules.json</code> are published in the Realtime Database &rarr; Rules tab.'
-    : 'Check <code>js/config.js</code> (it should contain only the <code>firebaseConfig</code> object) and the browser console (F12).';
   const app = document.getElementById('app');
+  if (/permission.denied/i.test(msg)) {
+    // Usually a game older than GAME_MAX_AGE_H: the rules lock it until it is deleted.
+    if (app) app.innerHTML = `<div class="card"><h2>This game is closed</h2>
+      <p>Games are locked ${GAME_MAX_AGE_H} hours after they start, and their data is deleted. Ask your instructor for a new game code.</p>
+      <p><a href="index.html">Back</a></p>
+      <p class="muted small">Instructor: if this happens with a new game, check that the rules from <code>database.rules.json</code> are published in the Realtime Database &rarr; Rules tab.</p></div>`;
+    return;
+  }
+  const hint = 'Check <code>js/config.js</code> (it should contain only the <code>firebaseConfig</code> object) and the browser console (F12).';
   if (app) app.innerHTML = `<div class="card"><h2>Something went wrong</h2><p class="neg">${msg.replace(/</g, '&lt;')}</p><p>${hint}</p></div>`;
 }
 window.addEventListener('unhandledrejection', (e) => showFatal(e.reason));

@@ -51,12 +51,20 @@ To change it, edit `PASSWORD` in [js/hostlock.js](js/hostlock.js) and this secti
 
 ## Where the data is stored
 
-* **Firebase Realtime Database (Google).** Everything a game needs: settings, the names students type, their plants, bids, results and
+* **Firebase Realtime Database (Google).** Everything a game needs: settings, the students' company names, their plants, bids, results and
   timestamps, under `games/<CODE>`. The region is part of `databaseURL` in [js/config.js](js/config.js); this copy uses
-  `europe-west1` (Belgium). No accounts, no e-mail addresses.
-* **Open per game code.** The [rules](database.rules.json) let anyone who knows a 4-letter code read and write that game. Ask students for
-  first names or nicknames.
-* **Kept until you delete it.** Remove old games in the Firebase console (the `games` node).
+  `europe-west1` (Belgium). No accounts, no e-mail addresses. Loading the page and the database also sends each device's IP address to Google.
+* **Company names, not real names.** The join screen suggests a name such as *Swift Otter Power* (🎲 for another). Students may change it,
+  but the screen asks them not to use their real name, and says in one line what is stored and for how long.
+* **Open per game code.** The [rules](database.rules.json) let anyone who knows a 4-letter code read and write that game.
+* **Deleted after class, locked after 4 hours.**
+  * **Delete game data** on the host's *Game over* panel removes the whole game at once. Download the CSV first if you need it.
+  * The host's browser remembers the games it created and deletes those older than 4 hours each time `host.html` is opened.
+  * The [rules](database.rules.json) refuse reading and changing a game 4 hours after its `meta/createdAt`; deleting stays allowed.
+    So students' links stop working, and a later game that draws the same code deletes the old one first.
+  * Not covered: a game whose host never opens `host.html` again stays in the database, locked. Delete such games in the Firebase console
+    (the `games` node). To change the 4 hours, edit `GAME_MAX_AGE_H` in [js/store.js](js/store.js) and `14400000` (ms) in the rules.
+  * After changing [database.rules.json](database.rules.json), paste it into the console's **Rules** tab again and publish.
 * **In the browser.** A student's identity is in `sessionStorage` of their tab. The host's browser keeps the last game code, the advanced
   settings, the screen choice, text size, theme and the password unlock in `localStorage`. In local demo mode (`firebaseConfig = null`)
   the whole game lives in `localStorage` and never leaves the computer.
@@ -209,5 +217,6 @@ and Sand backgrounds. All colours are CSS variables at the top of [css/style.css
 
 * The host's browser runs the market clearing and the computer players. Keep `host.html` open during the game.
 * The database rules are open per game code (no login), which suits a classroom. A determined student could edit data with the browser dev tools.
-* Old games stay in the database. Delete the `games` node in the Firebase console now and then.
+* Games are locked 4 hours after they start and deleted by the host (button or next visit, see *Where the data is stored*).
+  A game whose host never comes back stays in the database, locked, until someone deletes it in the Firebase console.
 * Games created with the earlier investment version can't be opened by this version.

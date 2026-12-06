@@ -4,9 +4,14 @@
       ".read": false,
       ".write": false,
       "$code": {
-        ".read": true,
-        ".write": true,
-        ".validate": "$code.matches(/^[A-Z]{4}$/)"
+        ".read": "!data.exists() || (data.child('meta/createdAt').isNumber() && data.child('meta/createdAt').val() > now - 14400000)",
+        ".write": "!data.exists() || !newData.exists() || (data.child('meta/createdAt').isNumber() && data.child('meta/createdAt').val() > now - 14400000)",
+        ".validate": "$code.matches(/^[A-Z]{4}$/)",
+        "meta": {
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 300000"
+          }
+        }
       }
     }
   }

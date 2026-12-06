@@ -1,4 +1,4 @@
-import { getStore, mode } from './store.js';
+import { getStore, mode, GAME_MAX_AGE_H, rememberOwnGame, deleteGame, sweepOwnGames } from './store.js';
 import { AI_STRATEGIES, makeAi, aiBids } from './ai.js';
 import {
   TECH, TECH_ORDER, FACTS, PRICE_CAP, CO2_PRICE, DISCOUNT_RATE, DATA_SOURCES, PYPSA_META, randomPlant, drawAvailability, clearMarket,
@@ -58,6 +58,7 @@ let pvTech = 'ccgt';  // technology shown in the student view preview
 const SCREENS_KEY = 'mog_host_screens';
 let screens = localStorage.getItem(SCREENS_KEY) === 'one' ? 'one' : 'two';
 let privOpen = false;
+let deleted = false;  // set when the host deletes the game, so the page says so instead of "not found"
 
 // ---------------------------------------------------------------------------
 // Create game
@@ -129,7 +130,9 @@ function renderCreate() {
       participants[id] = makeAi(i, s);
       plants[plant.id] = plant;
     }
-    await store.set(gamePath(), { code, config, participants, plants, meta: { phase: 'lobby', round: 0, createdAt: Date.now() } });
+    const createdAt = Date.now();
+    rememberOwnGame(code, createdAt);
+    await store.set(gamePath(), { code, config, participants, plants, meta: { phase: 'lobby', round: 0, createdAt } });
     history.replaceState(null, '', `host.html?game=${code}`);
     start();
   };
@@ -670,7 +673,12 @@ async function freeCode() {
   for (;;) {
     let c = '';
     for (let i = 0; i < 4; i++) c += letters[Math.floor(Math.random() * letters.length)];
-    if (!(await store.get(`games/${c}/meta`))) return c;
+    let meta;
+    try { meta = await store.get(`games/${c}/meta`); } catch {
+      // Locked: a game older than GAME_MAX_AGE_H nobody deleted yet. The rules allow deleting it; then the code is free.
+      try { await store.set(`games/${c}`, null); return c; } catch { continue; }
+    }
+    if (!meta) return c;
   }
 }
 
@@ -696,7 +704,14 @@ function start() {
     if (s) store.update(gamePath(), { [`participants/${s.dataset.aiStrat}/strategy`]: s.value });
   });
   store.subscribe(gamePath(), (g) => {
-    if (!g) { app.innerHTML = `<div class="card"><h2>Game ${esc(code)} not found</h2><p><a href="host.html">Create a new game</a></p></div>`; return; }
+    if (!g) {
+      app.innerHTML = deleted
+        ? `<div class="card"><h2>Game ${esc(code)} deleted</h2><p>All names, bids and results of this game were removed from the database.</p><p><a class="btn" href="host.html">Create a new game</a></p></div>`
+        : `<div class="card"><h2>Game ${esc(code)} not found</h2><p>It may have been deleted: games are removed after class or ${GAME_MAX_AGE_H} hours after they start.</p><p><a href="host.html">Create a new game</a></p></div>`;
+      return;
+    }
+    // A game opened on this host page belongs to this browser: remember it so it is deleted once it is old.
+    if (g.meta?.createdAt) rememberOwnGame(code, g.meta.createdAt);
     if (outdatedGameMessage(g)) {
       localStorage.removeItem('mog_host_last');
       app.innerHTML = `${outdatedGameMessage(g)}<p><a class="btn" href="host.html">Create a new game</a></p>`;
@@ -868,8 +883,16 @@ function renderControls() {
   } else {
     el.innerHTML = `<h2 id="next-title">Game over</h2><p class="muted">The final ranking is on the projector screen.</p><div class="row">
       <button id="csv" class="secondary">Download results (CSV)</button>
-      <a class="btn" href="host.html" onclick="localStorage.removeItem('mog_host_last')">New game</a></div>`;
+      <button id="del" class="danger" aria-describedby="del-help">Delete game data</button>
+      <a class="btn" href="host.html" onclick="localStorage.removeItem('mog_host_last')">New game</a></div>
+      <p class="field-help" id="del-help">When you are done discussing: removes the players' names, bids and results from the database.
+        Otherwise the game is locked after ${GAME_MAX_AGE_H} hours and deleted the next time you open the host page.</p>`;
     $('#csv').onclick = () => download(`merit_order_game_${code}.csv`, resultsCsv(game));
+    $('#del').onclick = async () => {
+      if (!confirm(`Delete game ${code} now?\n\nThis removes all names, bids and results from the database, and the students' and projector screens go blank. Download the CSV first if you need the results.`)) return;
+      deleted = true;
+      try { await deleteGame(store, code); announce(`Game ${code} deleted.`); } catch (e) { deleted = false; alert(e.message); }
+    };
   }
   const open = $('#open');
   if (open) {
@@ -980,4 +1003,6 @@ function playersTable() {
 
 // Start (at the end, so every constant above is defined).
 // The instructor password is checked on index.html; js/hostlock.js in host.html's <head> sends locked browsers there.
+// Data protection: delete this browser's own games that are older than GAME_MAX_AGE_H.
+sweepOwnGames(store);
 if (code) start(); else renderCreate();
