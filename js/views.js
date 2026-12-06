@@ -1,7 +1,7 @@
 // HTML building blocks shared by the host, projector and player pages.
 import { TECH, TECH_ORDER, FACTS, shownFacts, extraFields } from './market.js';
 import { meritOrderChart } from './charts.js';
-import { esc, num, eur, price, roundKey, values, ownerName, techBadge, ico } from './ui.js';
+import { esc, num, eur, price, roundKey, values, ownerName, techBadge, ico, standings, cleared, leaderboardTable } from './ui.js';
 
 export const PHASE_LABEL = {
   lobby: 'Lobby: players joining',
@@ -113,4 +113,43 @@ export function resultsCard(game, r, { table = false, highlight = null, width } 
     </div>
     <div style="margin-top:1rem">${meritOrderChart(res, { names, highlight, width })}</div>
     ${table ? offersTable(game, res, highlight) : ''}</div>`;
+}
+
+/**
+ * Everything the class sees, as a list of HTML blocks: used by the projector page
+ * and by the host page in one-screen mode. Only public information.
+ */
+export function projectorParts(game) {
+  const { phase, round } = game.meta;
+  const rd = game.rounds?.[roundKey(round)] || {};
+  const st = standings(game);
+  const parts = [progressSteps(game), joinCard(game, phase === 'lobby')];
+
+  if (phase === 'lobby') {
+    parts.push(lobbyList(game));
+    parts.push(`<div class="card"><h2>How it works</h2><ol class="steps">
+      <li>Everyone gets one <b>power plant</b> with its own costs.</li>
+      <li>Each round you submit a <b>bid</b>: the price in €/MWh at which you sell your electricity.</li>
+      <li>The market sorts all bids from cheapest to most expensive (the <b>merit order</b>) and accepts them until <b>demand</b> is covered.</li>
+      <li>The last accepted bid sets the <b>clearing price</b>. Accepted plants earn the price minus their marginal cost.</li></ol></div>`);
+  }
+  if (phase === 'bidding') {
+    const bids = rd.bids || {};
+    parts.push(`<div class="card"><h1>Round ${round}: submit your bid ${ico('📈')}</h1><div class="kpis">
+      <div class="kpi"><div class="v">${num(rd.demand)} MW</div><div class="k">demand this round</div></div>
+      ${availabilityKpis(rd)}
+      <div class="kpi"><div class="v">${Object.keys(bids).length} / ${st.length}</div><div class="k">bids submitted</div></div></div>
+      <h2 style="margin-top:1.5rem">Who has bid</h2><ul class="members">${st.map((f) =>
+        `<li class="${bids[f.id] ? 'done' : ''}">${bids[f.id] ? '✓ ' : ''}${esc(f.name)}<span class="sr-only">${bids[f.id] ? ': bid submitted' : ': waiting'}</span></li>`).join('')}</ul></div>`);
+  }
+  if (phase === 'results' || phase === 'finished') {
+    const r = phase === 'results' ? round : cleared(game).slice(-1)[0];
+    if (phase === 'finished') {
+      parts.push(`<div class="card"><h1>${ico('🏆')} Final ranking</h1><div class="kpis">${st.slice(0, 3).map((f, i) =>
+        `<div class="kpi"><div class="v">${ico(['🥇', '🥈', '🥉'][i])}<span class="sr-only">Place ${i + 1}: </span> ${esc(f.name)}</div><div class="k">total profit ${esc(eur(f.profit))}</div></div>`).join('')}</div></div>`);
+    }
+    if (r) parts.push(resultsCard(game, r, {}));
+    parts.push(`<div class="card"><h2>Ranking</h2><div class="scroll">${leaderboardTable(game)}</div></div>`);
+  }
+  return parts;
 }

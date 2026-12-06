@@ -67,6 +67,37 @@ export function leaderboardTable(game, highlight) {
     </tbody></table></div>`;
 }
 
+/**
+ * Text size for the room (projector page, and the host page in one-screen mode).
+ * Buttons with data-scale="-10" / "10" change it; elements with class scale-val show it.
+ * Remembered in this browser. textScale(false) puts the page back to normal size.
+ */
+const SCALE_KEY = 'mog_screen_scale';
+let scaleOn = false;
+const scaleNow = () => Math.min(200, Math.max(70, +localStorage.getItem(SCALE_KEY) || 100));
+function applyScale() {
+  const v = scaleNow();
+  document.documentElement.style.fontSize = scaleOn ? `${v}%` : '';
+  document.querySelectorAll('.scale-val').forEach((o) => { o.textContent = `${v}%`; });
+}
+export function textScale(on = true) {
+  scaleOn = on;
+  if (!textScale.bound) {
+    textScale.bound = true;
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest?.('[data-scale]');
+      if (!b) return;
+      localStorage.setItem(SCALE_KEY, Math.min(200, Math.max(70, scaleNow() + Number(b.dataset.scale))));
+      applyScale();
+    });
+  }
+  applyScale();
+}
+export const scaleControls = () => `<span class="scale-ctl" role="group" aria-label="Text size">
+  <button type="button" class="icon-btn" data-scale="-10" aria-label="Smaller text">A−</button>
+  <output class="scale-val" aria-live="polite">100%</output>
+  <button type="button" class="icon-btn" data-scale="10" aria-label="Larger text">A+</button></span>`;
+
 /** Decorative emoji: hidden from screen readers (the text label next to it says the same). */
 export const ico = (e) => `<span class="ico" aria-hidden="true">${e}</span>`;
 

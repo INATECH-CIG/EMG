@@ -31,6 +31,9 @@ Open <http://localhost:8000/host.html>, create a game, then open the join link i
    It must contain `databaseURL`. The web config is not a secret, so it's fine to commit it.
 2. **GitHub Pages:** push the folder to a repository, then Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
 
+**Instructor guide:** [docs/instructor-guide.html](docs/instructor-guide.html) is a short slide deck (open it in a browser, arrow keys to move,
+Ctrl+P for a PDF) on how to run the game, what students see and what they should learn.
+
 ## Running the game in class
 
 | Page | Who sees it | What it shows |
@@ -41,6 +44,13 @@ Open <http://localhost:8000/host.html>, create a game, then open the join link i
 
 Flow: create the game in `host.html` → students join and each get a random plant → **Start game** (set the demand) →
 students bid → **Close bidding & clear market** → results on the projector → **Open bidding for round 2** → … → **Finish game**.
+
+**One or two screens.** On the *New game* form choose how you show the game; you can switch at any time on the host page.
+
+* **Two screens** (laptop + projector): `host.html` stays on your laptop with the live bids; `screen.html` goes on the projector
+  (Windows + P → *Extend*, drag the window over, F11).
+* **One screen**: `host.html` itself becomes the class view, in projector type with A−/A+ text size. Your buttons sit in a slim sticky
+  bar on top. Every plant's costs and the live bids are in a closed **Host only** panel, which closes again at every phase change.
 
 If the host tab is closed or reloaded, open `host.html` again and click **Resume**: all state is in the database.
 Students who reload keep their identity (it is stored per browser tab).
@@ -61,12 +71,33 @@ so a game created without touching them plays exactly as before. Your last advan
 
 | Setting | What it does |
 |---|---|
+| **1 · Start from a data set** | *Game defaults* or **PyPSA technology-data** for 2020, 2025, 2030, 2035, 2040 or 2050 (see below). Set the **CO₂ price** (€/t), the **discount rate** (only changes the LCOE) and a **spread** (±%: each plant draws its own costs in that band), then press **Fill table**. A line under the bar says where the table's numbers come from and whether you changed them by hand. |
+| **🧮 How?** (per technology) | Opens a calculator with the engineering inputs (investment, fixed and variable O&M, fuel price, efficiency, CO₂ intensity, plant size, full-load hours, lifetime), the source of each one, and how marginal cost, capex, opex and LCOE follow from them. Change an input, see the result, **Use these values** puts them in the table. |
+| **Merit-order preview** | Under the table: the technologies sorted by marginal cost with the current values. |
 | **Use** | Untick a technology to leave it out of the game. |
 | **Max plants** | How many players (computer players included) can get that type. Empty = no limit. When every type is full, new players see "All plants are taken". |
 | **Capacity, marginal cost, opex, capex** (min – max) | Each plant draws its own value in the range. Same number twice = a fixed value. LCOE is computed from the drawn values. |
 | **Availability** (% of capacity, min – max) | Drawn again every round, like the weather. 100–100 = always fully available. |
 | **What players see** | Tick which of marginal cost, opex, capex and LCOE appear on the player's plant card and bid form. Technology and capacity are always shown; the host page shows everything. |
+| **Extra fields from the data** | One click adds *CO₂ emissions*, *CO₂ cost*, *Fuel cost*, *Efficiency*, *Lifetime* or *Full-load hours*, filled per technology from the data set and recalculated when you fill the table again. |
 | **Extra fields** | Your own lines on the plant card (e.g. *CO₂ emissions*, *Year built*, *Location*): a name, an optional unit and explanation, and per technology a number (`50`), a range (`40-60`, drawn per plant) or any text. Empty = not shown for that type. |
+
+#### Cost data from PyPSA
+
+The PyPSA numbers come from [PyPSA technology-data](https://github.com/PyPSA/technology-data) (data CC-BY-4.0), stored in
+[js/techdata.js](js/techdata.js). Technology mapping: Solar PV = `solar-utility`, Wind = `onwind`, Gas (CCGT) = `CCGT`, Gas peaker = `OCGT`,
+nuclear, lignite and hard coal by name; fuel prices and CO₂ intensities from the `gas`, `coal`, `lignite` and `nuclear` rows.
+Plant sizes, full-load hours and availability are the game's own (PyPSA has no per-plant values for them). Marginal cost =
+fuel ÷ efficiency + CO₂ price × CO₂ intensity ÷ efficiency + VOM; capex = investment × size; opex = capex × FOM %.
+
+Some contrasts worth showing (CO₂ 30 €/t unless noted): in **2020** cheap gas puts CCGT (37 €/MWh) below coal (54); the **2025** gas price spike
+pushes CCGT to 91 €/MWh; in **2030** at **80 €/t** lignite (127) becomes the most expensive plant.
+
+To refresh the data after a new PyPSA release:
+
+```bash
+python tools/update_techdata.py --ref v0.16.0 --version v0.16.0   # or --from DIR with costs_YYYY.csv files
+```
 
 Settings are fixed when the game is created. The results (market chart tooltips and the "what happened to your plant" text)
 still mention the marginal cost after a round, even if it was hidden while bidding.
@@ -132,7 +163,9 @@ python analysis/merit_order_from_game.py merit_order_game_ABCD.csv 3
 | `host.html`, `js/host.js` | Instructor: setup, round control, market clearing, private monitor |
 | `screen.html`, `js/screen.js` | Projector view (public information only) |
 | `play.html`, `js/play.js` | Student view: plant, bid, result |
-| `js/market.js` | Plant catalogue, costs, random plant, **market clearing** (pure functions) |
+| `js/market.js` | Plant catalogue, costs, data sources, random plant, **market clearing** (pure functions) |
+| `js/techdata.js`, `tools/update_techdata.py` | PyPSA cost data (generated) and the script that rebuilds it |
+| `docs/instructor-guide.html`, `docs/img/` | Instructor slide deck and its screenshots |
 | `js/ai.js` | Computer players |
 | `js/views.js`, `js/charts.js`, `js/ui.js` | Shared HTML blocks, the merit-order chart, helpers |
 | `js/store.js`, `js/config.js` | Firebase / local-storage sync layer and its configuration |

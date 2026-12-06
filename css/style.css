@@ -442,6 +442,87 @@ label.check { display: inline-flex; align-items: center; gap: 10px; font-weight:
 .extra { background: var(--soft); border: 1px solid var(--line); border-left: 4px solid var(--blue-40); padding: var(--s1) var(--s3) var(--s3); margin: 12px 0; border-radius: var(--radius-sm); }
 .extra-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 0 12px; }
 
+/* Step numbers in the advanced settings */
+.stepnum { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: 6px; border-radius: 50%;
+  background: var(--btn); color: #fff; font-size: .85em; vertical-align: .05em; }
+
+/* Data source bar: data set, CO₂ price, discount rate, spread, fill button */
+.data-bar { display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(3, minmax(100px, 1fr)) auto; gap: var(--s2) var(--s3); align-items: end;
+  background: var(--accent-soft); border: 1px solid var(--accent-soft-2); border-radius: var(--radius); padding: 12px var(--s3); }
+.data-bar label { margin-top: 0; }
+.data-go button { width: 100%; white-space: nowrap; }
+@media (max-width: 760px) { .data-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .data-bar > div:first-child, .data-go { grid-column: 1 / -1; } }
+.prov { margin: var(--s2) 0 0; }
+.pill.warn { background: var(--yellow); color: var(--on-yellow); }
+
+/* "How?" button next to each technology */
+.adv-tbl .tname .tn { margin-right: 4px; display: block; }
+.adv-tbl tbody th.tname { white-space: nowrap; }
+.adv-tbl tbody th.tname button.how { margin-left: -8px; }
+button.how { min-height: 36px; padding: 2px 8px; font-size: .875rem; font-weight: 600; }
+@media (max-width: 1099px) { .adv-tbl tbody th.tname { display: flex; align-items: center; justify-content: space-between; gap: 4px; } }
+
+/* Merit-order preview: technologies sorted by marginal cost */
+.merit-wrap { margin-top: var(--s2); }
+.merit-wrap p { margin: 0 0 var(--s1); }
+.merit-preview { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2) 22px; margin: 0; padding: 0; }
+.merit-preview li { position: relative; display: flex; flex-direction: column; padding: 4px 10px; border-left: 5px solid var(--c); background: var(--soft);
+  border-radius: var(--radius-sm); border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.merit-preview li + li::before { content: "→"; position: absolute; left: -20px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; }
+.merit-preview .nm { font-weight: 600; font-size: .9rem; }
+.merit-preview .v { font-variant-numeric: tabular-nums; color: var(--heading); font-weight: 600; }
+.merit-preview .v small { color: var(--muted); font-weight: 400; }
+
+/* One-click extra fields from the data */
+button.add-chip { min-height: 38px; padding: 4px 12px; border-radius: 999px; font-size: .9rem; }
+.chip.added { background: var(--ok-bg); color: var(--ok-ink); font-weight: 600; min-height: 38px; padding: 4px 12px; }
+
+/* "How?" calculator dialog */
+dialog.calc { width: min(1000px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--line); border-top: 6px solid var(--accent-line);
+  border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 40, .3); }
+dialog.calc::backdrop { background: rgba(0, 0, 30, .55); }
+.calc-form { padding: var(--s3) var(--s4) var(--s4); }
+.calc-head { display: flex; gap: var(--s2); align-items: flex-start; justify-content: space-between; }
+.calc-head h2 { margin: 0 0 var(--s2); }
+.calc-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s3) var(--s4); align-items: start; }
+@media (max-width: 760px) { .calc-grid { grid-template-columns: 1fr; } }
+.calc-in { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 0 var(--s3); }
+.calc-in legend { font-weight: 700; color: var(--heading); padding: 0; margin-bottom: var(--s1); }
+.calc-field label { margin-top: var(--s2); }
+.calc-field .field-help { font-size: .8125rem; line-height: 1.35; }
+.calc-field .src { color: var(--ink-2); font-style: italic; }
+.calc-out { display: grid; gap: var(--s2); position: sticky; top: 0; }
+.calc-res { background: var(--soft); border: 1px solid var(--line); border-left: 4px solid var(--accent-line); border-radius: var(--radius-sm); padding: 10px 12px; }
+.calc-res .k { font-weight: 700; color: var(--ink-2); font-size: .9rem; display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.calc-res .v { font-size: 1.5rem; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; }
+.calc-res .v small { font-size: .9rem; font-weight: 400; color: var(--muted); }
+.calc-res .how { font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--ink-2); line-height: 1.45; }
+.calc-res .now { font-size: .8125rem; color: var(--muted); margin-top: 4px; border-top: 1px dashed var(--line); padding-top: 4px; }
+
+/* Create form: one or two screens */
+fieldset.screens { border: 0; padding: 0; margin: var(--s4) 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--s2) var(--s3); }
+fieldset.screens legend { font-weight: 600; color: var(--heading); padding: 0; margin-bottom: var(--s2); }
+fieldset.screens .field-help { grid-column: 1 / -1; margin: 0; }
+label.choice { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 12px var(--s3); border: 2px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); cursor: pointer; font-weight: 400; }
+label.choice:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
+label.choice input { margin-top: 2px; }
+label.choice b { display: block; color: var(--heading); font-size: 1.05rem; }
+label.choice .hint { display: block; margin-top: 2px; }
+
+/* Host page in one-screen mode: projector look, host buttons in a slim sticky bar */
+.one-screen .compact-tools { margin: var(--s2) 0; }
+.next-step.compact { position: sticky; top: 0; z-index: 20; padding: 10px var(--s3); margin-bottom: var(--s3); box-shadow: 0 4px 14px rgba(0, 0, 40, .15); }
+.next-step.compact h2 { font-size: 1.15rem; margin: 0 0 var(--s1); }
+.next-step.compact .eyebrow { display: none; }
+.next-step.compact .lead, .next-step.compact .field-help { display: none; }
+.next-step.compact .row { gap: var(--s2) var(--s3); }
+.next-step.compact p { margin: 4px 0; }
+details.private { margin: var(--s4) 0; border: 2px dashed var(--field-line); border-radius: var(--radius); padding: 4px var(--s3); background: var(--surface); }
+details.private > summary { font-size: 1rem; flex-wrap: wrap; }
+details.private .private-body { padding-bottom: var(--s3); }
+.projector details.private .tbl { font-size: 1rem; }
+
 /* ---------------------------------------------------------------------------
    Preferences
    --------------------------------------------------------------------------- */

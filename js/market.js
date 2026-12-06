@@ -1,5 +1,6 @@
 // Market logic: power plant types, their costs, and market clearing.
 // Pure functions only (no DOM, no storage) so it is easy to read in class.
+import { PYPSA, PYPSA_YEARS, PYPSA_META, PYPSA_SOURCES } from './techdata.js';
 
 // Colours are listed in merit-order sequence and were checked for
 // colour-blind separation between neighbours.
@@ -48,12 +49,14 @@ export function marginalCost(k, co2Price = CO2_PRICE) {
   return Math.round((fuel + co2 + (k.vom || 0)) * 10) / 10;
 }
 
-const CRF = (DISCOUNT_RATE * (1 + DISCOUNT_RATE) ** LIFETIME) / ((1 + DISCOUNT_RATE) ** LIFETIME - 1);
+/** Annuity (capital recovery) factor: the share of the capex to pay back every year. */
+export const annuity = (rate = DISCOUNT_RATE, life = LIFETIME) =>
+  (rate === 0 ? 1 / life : (rate * (1 + rate) ** life) / ((1 + rate) ** life - 1));
 const round1 = (x) => Math.round(x * 10) / 10;
 
 /** LCOE (€/MWh): marginal cost plus the yearly capital and fixed costs spread over a typical year's energy. */
-export function lcoe({ mc, capex, opex, capacity }, flh) {
-  return round1(mc + (capex * CRF + opex) / (capacity * flh));
+export function lcoe({ mc, capex, opex, capacity }, flh, life = LIFETIME, rate = DISCOUNT_RATE) {
+  return round1(mc + (capex * annuity(rate, life) + opex) / (capacity * flh));
 }
 
 /**
@@ -68,6 +71,60 @@ export function plantFacts(tech) {
   const kw = k.unit * 1000;
   const f = { tech, capacity: k.unit, mc: marginalCost(k), capex: k.capex * kw, opex: k.fixed * kw, flh: k.flh };
   return { ...f, lcoe: lcoe(f, k.flh) };
+}
+
+// ---------------------------------------------------------------------------
+// Where the numbers come from. A "data source" gives the engineering parameters
+// of every technology; deriveFacts() turns them into the four numbers players see.
+// ---------------------------------------------------------------------------
+
+/** Data sources the host can start from: the game's own defaults, or PyPSA technology-data for a year. */
+export const DATA_SOURCES = [
+  { id: 'game', label: 'Game defaults', desc: 'Round, easy numbers. Merit order as in the textbook.' },
+  ...PYPSA_YEARS.map((y) => ({ id: `pypsa-${y}`, label: `PyPSA ${y}`, year: y, desc: `PyPSA technology-data ${PYPSA_META.version}, cost assumptions for ${y}.` })),
+];
+export { PYPSA_META };
+
+/**
+ * Engineering parameters of one technology:
+ *   unit MW, flh full-load hours per year, capex €/kW, fom % of capex per year, vom €/MWh_el,
+ *   fuel €/MWh_th, eff efficiency (0–1), ef t CO₂ per MWh_th, life years.
+ * Plant size and full-load hours are the game's in every source (PyPSA gives neither per plant).
+ */
+export function techParams(source, tech) {
+  const k = CATALOGUE[tech];
+  const base = { unit: k.unit, flh: k.flh };
+  const year = DATA_SOURCES.find((d) => d.id === source)?.year;
+  if (year) {
+    const d = PYPSA[year][tech];
+    return { ...base, capex: d.capex, fom: d.fom, vom: d.vom, fuel: d.fuel, eff: d.eff, ef: d.ef, life: d.life };
+  }
+  return { ...base, capex: k.capex, fom: (k.fixed / k.capex) * 100, vom: k.vom, fuel: k.fuel, eff: k.eff, ef: k.ef, life: LIFETIME };
+}
+
+/** Where a parameter comes from, for the host ("CCGT · investment · Danish Energy Agency"), or '' for the game defaults. */
+export function paramSource(source, tech, key) {
+  if (source === 'game') return '';
+  if (key === 'unit' || key === 'flh') return 'Game default (not in PyPSA)';
+  return PYPSA_SOURCES[tech]?.[key] ? `PyPSA: ${PYPSA_SOURCES[tech][key]}` : 'Not in PyPSA for this technology';
+}
+
+/**
+ * The four numbers a player sees, built from engineering parameters, with every step kept
+ * so the host can see how they come about.
+ *   mc    = fuel ÷ eff + CO₂ price × ef ÷ eff + vom          (€/MWh)
+ *   capex = capex €/kW × size                                (€)
+ *   opex  = capex × fom %                                    (€/year)
+ *   lcoe  = mc + (capex × annuity + opex) ÷ (size × flh)     (€/MWh)
+ */
+export function deriveFacts(p, { co2 = CO2_PRICE, rate = DISCOUNT_RATE } = {}) {
+  const fuel = p.eff > 0 ? (p.fuel || 0) / p.eff : 0;
+  const carbon = p.eff > 0 ? ((p.ef || 0) * co2) / p.eff : 0;
+  const mc = round1(fuel + carbon + (p.vom || 0));
+  const capex = p.capex * p.unit * 1000;
+  const opex = (capex * p.fom) / 100;
+  const f = { capacity: p.unit, mc, capex, opex };
+  return { ...f, lcoe: lcoe(f, p.flh, p.life, rate), parts: { fuel, carbon, vom: p.vom || 0, annuity: annuity(rate, p.life) } };
 }
 
 // ---------------------------------------------------------------------------
@@ -98,6 +155,8 @@ export function defaultTechSettings(tech) {
     opex: fixed(round1(f.opex / 1e6)),
     capex: fixed(round1(f.capex / 1e6)),
     avail: [Math.round(k.avail[0] * 100), Math.round(k.avail[1] * 100)],
+    flh: k.flh,
+    life: LIFETIME,
   };
 }
 
@@ -161,7 +220,8 @@ export function makePlant(tech, config, rand = Math.random) {
     const v = extraValue(x.values?.[tech], rand);
     if (v !== null) extras[x.id] = v;
   }
-  return { ...f, lcoe: lcoe(f, CATALOGUE[tech].flh), ...(Object.keys(extras).length ? { extras } : {}) };
+  const lc = lcoe(f, s.flh || CATALOGUE[tech].flh, s.life || LIFETIME, config?.rate ?? DISCOUNT_RATE);
+  return { ...f, lcoe: lc, ...(Object.keys(extras).length ? { extras } : {}) };
 }
 
 /**

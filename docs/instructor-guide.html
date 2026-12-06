@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merit Order Game · Instructor guide</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+<!--
+  Instructor guide as a slide deck. Plain HTML, no build step, opens by double-click.
+  Keys: → / Space / PageDown next, ← / PageUp back, Home / End, F fullscreen. Print (Ctrl+P) gives one slide per page.
+  Screenshots in docs/img are taken from a demo game; retake them after visible UI changes.
+-->
+<style>
+  :root {
+    --blue: #344a9a; --dblue: #00004a; --sand: #f6f1e3; --sand-50: #faf8f1; --line: #e2ded3;
+    --ink: #12121f; --ink-2: #3d3d4a; --muted: #5c5c66; --yellow: #ffe863; --green: #00785f;
+    font-family: "Social", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--ink); background: #1b1f3b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; place-items: center; overflow: hidden; }
+  .deck { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; }
+  .slide { position: absolute; inset: 0; background: #fff; display: none; flex-direction: column; padding: 4.2% 5% 3.4%;
+    font-size: min(1.9vw, 3.4vh); line-height: 1.4; overflow: hidden; }
+  .slide.on { display: flex; }
+  .slide::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1.6%; background: var(--blue); }
+  .slide.title { background: linear-gradient(135deg, var(--blue), #26397f 60%, var(--dblue)); color: #fff; justify-content: center; }
+  .slide.title::before { background: var(--yellow); }
+  h1 { font-size: 2.6em; line-height: 1.1; margin: 0 0 .3em; color: var(--dblue); }
+  h2 { font-size: 1.75em; line-height: 1.15; margin: 0 0 .55em; color: var(--dblue); }
+  h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--dblue); }
+  .title h1, .title h2 { color: #fff; }
+  .title .sub { font-size: 1.25em; max-width: 34em; opacity: .95; }
+  .title .meta { margin-top: 2em; font-size: .85em; opacity: .85; }
+  .eyebrow { font-size: .7em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); margin: 0 0 .25em; }
+  .title .eyebrow { color: var(--yellow); }
+  p { margin: 0 0 .6em; }
+  ul, ol { margin: 0 0 .6em; padding-left: 1.2em; }
+  li { margin: 0 0 .35em; }
+  b, strong { color: var(--dblue); }
+  .title b { color: #fff; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3%; flex: 1; min-height: 0; align-items: start; }
+  .cols { grid-template-rows: minmax(0, 1fr); }
+  .cols > figure { height: 100%; }
+  .cols > figure .shot { flex: none; width: auto; height: auto; max-width: 100%; max-height: calc(100% - 2.2em); align-self: flex-start; }
+  .cols > figure .shot.crop { height: calc(100% - 1em); max-height: none; aspect-ratio: 1265 / 1150; object-fit: cover; object-position: top; }
+  .cols > figure .shot.crop-adv { height: calc(100% - 1em); max-height: none; aspect-ratio: 1122 / 1000; object-fit: cover; object-position: top; }
+  .cols > figure .shot.phone { height: calc(100% - 3.2em); max-height: none; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; align-self: center; }
+  .cols.wide-left { grid-template-columns: 1.05fr 1.25fr; }
+  .cols.three { grid-template-columns: repeat(3, 1fr); gap: 2.5%; }
+  .shot { display: block; max-width: 100%; max-height: 100%; border: 1px solid var(--line); border-radius: .45em;
+    box-shadow: 0 .2em .9em rgba(0, 0, 40, .14); object-fit: contain; object-position: top left; background: #fff; }
+  .phone { border-radius: 1em; border: .35em solid #23263f; }
+  figure { margin: 0; min-height: 0; display: flex; flex-direction: column; }
+  figcaption { font-size: .68em; color: var(--muted); margin-top: .35em; }
+  .card { background: var(--sand-50); border: 1px solid var(--line); border-left: .3em solid var(--blue); border-radius: .4em; padding: .6em .8em; margin-bottom: .6em; }
+  .card.y { border-left-color: #c9a800; background: #fffae0; }
+  .card.g { border-left-color: var(--green); background: #eef7f4; }
+  .small { font-size: .78em; }
+  .muted { color: var(--muted); }
+  .goals { display: grid; grid-template-columns: 1fr 1fr; gap: .7em 2.5%; list-style: none; padding: 0; counter-reset: g; }
+  .goals li { counter-increment: g; background: var(--sand-50); border: 1px solid var(--line); border-radius: .45em; padding: .55em .8em .55em 2.6em; position: relative; margin: 0; font-size: .92em; }
+  .goals li::before { content: counter(g); position: absolute; left: .7em; top: .55em; width: 1.4em; height: 1.4em; border-radius: 50%;
+    background: var(--blue); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .85em; }
+  .flow { display: flex; gap: .4em; align-items: stretch; margin: 0 0 .8em; flex-wrap: wrap; }
+  .flow span { background: var(--blue); color: #fff; padding: .3em .7em; border-radius: 999px; font-weight: 600; font-size: .8em; display: inline-flex; align-items: center; }
+  .flow i { font-style: normal; color: var(--muted); display: inline-flex; align-items: center; }
+  .flow span.y { background: var(--yellow); color: var(--dblue); }
+  table { border-collapse: collapse; width: 100%; font-size: .8em; }
+  th, td { text-align: left; padding: .35em .5em; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dblue); border-bottom: 2px solid var(--blue); }
+  kbd { font-family: inherit; font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .25em; padding: 0 .3em; background: #fff; }
+  code { font-size: .9em; background: var(--sand); padding: 0 .25em; border-radius: .2em; }
+  .foot { position: absolute; left: 5%; right: 5%; bottom: 1.6%; display: flex; justify-content: space-between; font-size: .55em; color: var(--muted); }
+  .title .foot { color: rgba(255, 255, 255, .7); }
+  nav { position: fixed; right: 1rem; bottom: 1rem; display: flex; gap: .4rem; align-items: center; z-index: 5; font: 14px system-ui, sans-serif; }
+  nav { background: rgba(0, 0, 74, .82); border-radius: 12px; padding: 4px; }
+  nav button { font: inherit; font-weight: 600; min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; }
+  nav button:hover { background: rgba(255, 255, 255, .28); }
+  @media screen { .foot span:last-child { visibility: hidden; } }
+  nav button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  nav output { color: #fff; min-width: 4em; text-align: center; }
+  @media (prefers-reduced-motion: no-preference) { .slide.on { animation: in .25s ease-out; } @keyframes in { from { opacity: 0; } to { opacity: 1; } } }
+  @media print {
+    @page { size: 297mm 167mm; margin: 0; }
+    body { display: block; overflow: visible; background: #fff; }
+    .deck { width: 297mm; aspect-ratio: auto; }
+    .slide { position: relative; display: flex !important; width: 297mm; height: 167mm; font-size: 12.5pt; page-break-after: always; break-after: page; }
+    nav { display: none; }
+  }
+</style>
+</head>
+<body>
+<main class="deck" id="deck" aria-roledescription="slide deck" aria-label="Merit Order Game instructor guide">
+
+<!-- 1 -->
+<section class="slide title on" aria-label="Slide 1: title">
+  <p class="eyebrow">Instructor guide</p>
+  <h1>⚡ Merit Order Game</h1>
+  <p class="sub">Every student runs one power plant and bids its electricity into a market that is cleared in merit order.
+    In 30–45 minutes they find out <b>who sets the price, who earns money, and why</b>.</p>
+  <p class="meta">Browser only · students join with a code or QR on their phones · no accounts, no install<br>
+    Use <kbd>→</kbd> / <kbd>←</kbd> to move through the slides, <kbd>F</kbd> for full screen, <kbd>Ctrl</kbd>+<kbd>P</kbd> for a PDF.</p>
+  <div class="foot"><span>Merit Order Game</span><span>1 / 11</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide" aria-label="Slide 2: learning goals">
+  <p class="eyebrow">Why play it</p>
+  <h2>What students should be able to do afterwards</h2>
+  <ol class="goals">
+    <li><b>Explain merit-order clearing:</b> offers sorted by price, accepted until demand is met, the last accepted offer sets the price.</li>
+    <li><b>Justify bidding marginal cost</b> under pay-as-clear: bid higher and risk being left out, bid lower and risk producing at a loss.</li>
+    <li><b>Tell marginal cost from fixed cost:</b> opex and capex are paid anyway, so they don't belong in the bid. LCOE is a different question.</li>
+    <li><b>Explain inframarginal rent:</b> cheap plants earn most because they are paid the price set by an expensive plant.</li>
+    <li><b>Predict price moves</b> from demand, weather (wind and sun), fuel and CO₂ prices, including fuel switch between coal and gas.</li>
+    <li><b>Compare pricing rules:</b> under pay-as-bid everyone tries to guess the clearing price instead.</li>
+  </ol>
+  <p class="small muted">With the advanced settings: build a marginal cost from fuel price, efficiency and CO₂ price using real PyPSA data.</p>
+  <div class="foot"><span>Learning goals</span><span>2 / 11</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide" aria-label="Slide 3: one or two screens">
+  <p class="eyebrow">Before class</p>
+  <h2>Pick your setup: one screen or two</h2>
+  <div class="cols wide-left">
+    <div>
+      <div class="card"><h3>💻 + 📽️ Two screens <span class="small muted">(recommended)</span></h3>
+        <p class="small">Your laptop shows the controls and every student's live bid. Click <b>Open projector screen</b> for the public view.
+          <kbd>Win</kbd>+<kbd>P</kbd> → <i>Extend</i>, drag that window to the projector, press <kbd>F11</kbd>.</p></div>
+      <div class="card y"><h3>📽️ One screen</h3>
+        <p class="small">The host page itself becomes the class view. Your buttons sit in a slim bar on top, and <b>A−/A+</b> sets the text size for the room.
+          Live bids are in a closed <b>Host only</b> panel that closes again when the phase changes.</p></div>
+      <p class="small">Choose on the <i>New game</i> form; switch any time with <b>Use one screen / two screens</b>.</p>
+      <p class="small muted">One-off setup (≈10 min): free Firebase database + GitHub Pages, see the README.</p>
+    </div>
+    <figure><img class="shot" src="img/host-one-screen.png" alt="Host page in one-screen mode: a slim bar with the next step and demand on top, the market result below in large type"><figcaption>One-screen mode: host bar on top, class view below.</figcaption></figure>
+  </div>
+  <div class="foot"><span>Setup</span><span>3 / 11</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide" aria-label="Slide 4: create a game">
+  <p class="eyebrow">Step 1 · host.html</p>
+  <h2>Create a game in four choices</h2>
+  <div class="cols wide-left">
+    <div>
+      <table>
+        <tr><th>Setting</th><th>Start with</th></tr>
+        <tr><td>Number of rounds</td><td><b>3</b> (enough to learn, short enough to debrief)</td></tr>
+        <tr><td>Pricing rule</td><td><b>Pay-as-clear</b>. Pay-as-bid makes a good second game.</td></tr>
+        <tr><td>Computer players</td><td>Fill up small classes; they bid marginal cost or at random.</td></tr>
+        <tr><td>Screens</td><td>One or two (previous slide)</td></tr>
+      </table>
+      <p class="small" style="margin-top:.8em">Then press <b>Create game</b>. The projector shows a 4-letter code and a QR code; students join on their phone and each get a random plant.
+        The game mixes the technologies for you.</p>
+      <p class="small muted">Everything else lives under <b>Advanced settings</b>, closed by default. The defaults work without touching it.</p>
+    </div>
+    <figure><img class="shot" src="img/host-create.png" alt="New game form with rounds, pricing rule, computer players and the one or two screens choice"></figure>
+  </div>
+  <div class="foot"><span>Create</span><span>4 / 11</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide" aria-label="Slide 5: advanced settings, real data">
+  <p class="eyebrow">Optional · Advanced settings</p>
+  <h2>Real cost data in one click</h2>
+  <div class="cols wide-left">
+    <div>
+      <p class="small"><b>1 · Start from a data set:</b> <i>Game defaults</i> (round textbook numbers) or <b>PyPSA technology-data</b> for 2020, 2025, 2030, 2035, 2040 or 2050.</p>
+      <p class="small">Set the <b>CO₂ price</b>, the discount rate and a <b>spread</b> (±10 % lets every plant of a type draw its own costs), then press <b>Fill table</b>.</p>
+      <p class="small"><b>2 · Technologies:</b> switch types on or off, cap how many of each, change any value. The <b>merit-order preview</b> under the table updates as you type.</p>
+      <p class="small"><b>3 · What players see</b> and <b>4 · Extra fields</b>: add <i>CO₂ emissions</i>, <i>Efficiency</i>, <i>Lifetime</i>… from the data in one click.</p>
+      <div class="card g small">Try it: PyPSA 2030 at <b>30 €/t</b> puts lignite next to gas. At <b>80 €/t</b> lignite moves to the end of the merit order.</div>
+    </div>
+    <figure><img class="shot crop-adv" src="img/host-advanced.png" alt="Advanced settings: data set PyPSA 2030 with CO2 price, discount rate and spread, the technology table and the merit-order preview"></figure>
+  </div>
+  <div class="foot"><span>Advanced settings</span><span>5 / 11</span></div>
+</section>
+
+<!-- 5b -->
+<section class="slide" aria-label="Slide 6: the How? calculator">
+  <p class="eyebrow">Optional · Advanced settings</p>
+  <h2>🧮 How? See how each number is made</h2>
+  <div class="cols wide-left">
+    <div>
+      <p class="small">Every technology row has a <b>How?</b> button. It opens the engineering inputs with their source (e.g. <i>PyPSA: CCGT · investment · Danish Energy Agency</i>) and the result of each formula:</p>
+      <ul class="small">
+        <li><b>Marginal cost</b> = fuel price ÷ efficiency + CO₂ price × intensity ÷ efficiency + variable O&amp;M</li>
+        <li><b>Capex</b> = investment €/kW × plant size</li>
+        <li><b>Opex</b> = capex × fixed O&amp;M %</li>
+        <li><b>LCOE</b> = marginal cost + (capex × annuity + opex) ÷ yearly energy</li>
+      </ul>
+      <p class="small">Change any input and the results update as you type. <b>Use these values</b> puts them in the table; <b>Back to … values</b> undoes your changes.</p>
+      <p class="small muted">Good for a lecture: show the class where a gas plant’s marginal cost comes from, then change the fuel price.</p>
+    </div>
+    <figure><img class="shot" src="img/host-calculator.png" alt="The How? calculator for gas CCGT: inputs with their PyPSA sources on the left, marginal cost, capex, opex and LCOE with their formulas on the right"></figure>
+  </div>
+  <div class="foot"><span>Advanced settings</span><span>6 / 11</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide" aria-label="Slide 7: running a round">
+  <p class="eyebrow">Step 2 · during class</p>
+  <h2>Run a round: the yellow box always says what's next</h2>
+  <div class="flow"><span>Lobby: students join</span><i>→</i><span class="y">Set demand · Open round</span><i>→</i><span>Students bid</span><i>→</i><span class="y">Close bidding &amp; clear</span><i>→</i><span>Discuss result</span><i>↺</i></div>
+  <div class="cols">
+    <figure><img class="shot" src="img/host-bidding.png" alt="Host page during bidding: next step box with close bidding button, bid counter, and a private table of every player's plant, marginal cost and live bid"><figcaption>Your laptop: who has bid, every bid and its mark-up over marginal cost (private).</figcaption></figure>
+    <div>
+      <p class="small"><b>Demand</b> is suggested from the installed capacity and changes each round. Lower it to leave expensive plants out, raise it to pull them in.
+        Too little supply sends the price to the cap (300 €/MWh).</p>
+      <p class="small"><b>Weather:</b> wind and solar availability is drawn again every round.</p>
+      <p class="small">Close bidding when most bids are in. Students who don't bid are not offered.</p>
+      <p class="small">Closed the tab by accident? Open <code>host.html</code> again and click <b>Resume</b>: everything is stored.</p>
+      <p class="small">After the last round: <b>Finish game</b>, then <b>Download results (CSV)</b> for a Python follow-up.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Running the game</span><span>7 / 11</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide" aria-label="Slide 8: what students see">
+  <p class="eyebrow">The student's phone · play.html</p>
+  <h2>What students see</h2>
+  <div class="cols three">
+    <figure><img class="shot phone" src="img/student-lobby.png" alt="Student lobby: welcome text and the plant card with marginal cost, opex, capex, LCOE and CO2 emissions"><figcaption><b>Their plant.</b> Costs explained in one line each.</figcaption></figure>
+    <figure><img class="shot phone" src="img/student-bid.png" alt="Bid form: demand, available capacity, pricing rule, marginal cost and one price field"><figcaption><b>One decision per round:</b> a price in €/MWh.</figcaption></figure>
+    <figure><img class="shot phone" src="img/student-results.png" alt="Result: profit of the round, merit-order chart with own plant highlighted, and a short explanation of what happened"><figcaption><b>Feedback:</b> their bar in the merit order and why it was (not) dispatched.</figcaption></figure>
+  </div>
+  <div class="foot"><span>Student view</span><span>8 / 11</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide" aria-label="Slide 9: the projector">
+  <p class="eyebrow">The projector · screen.html</p>
+  <h2>What the class sees: public information only</h2>
+  <div class="cols wide-left">
+    <div>
+      <ul class="small">
+        <li><b>Lobby:</b> join code, QR code and the rules in four lines.</li>
+        <li><b>Bidding:</b> demand, weather, a tick next to everyone who has bid. No prices.</li>
+        <li><b>Results:</b> the merit-order curve with demand and clearing price, the price-setting plant, and the ranking by total profit.</li>
+        <li><b>Game over:</b> podium and final ranking.</li>
+      </ul>
+      <div class="card small"><b>Reading the chart:</b> bar width = available MW, height = bid. The black line in each bar is its marginal cost.
+        Everything left of the demand line is dispatched; the dashed line is the price everyone receives.</div>
+      <p class="small muted"><b>A− / A+</b> in the header sets the text size for the room. It is remembered on that computer.</p>
+    </div>
+    <figure><img class="shot crop" src="img/projector-results.png" alt="Projector results: clearing price, demand, price-setting plant, weather and the merit-order chart"></figure>
+  </div>
+  <div class="foot"><span>Projector view</span><span>9 / 11</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide" aria-label="Slide 10: debrief and follow-up games">
+  <p class="eyebrow">After each round</p>
+  <h2>Debrief questions and a sequence of games</h2>
+  <div class="cols">
+    <div>
+      <h3>Ask the class</h3>
+      <ul class="small">
+        <li>Who set the price? How much did that plant earn above its cost?</li>
+        <li>Nuclear bid low but earned the most. Why?</li>
+        <li>Who bid above marginal cost and was left out? What did it cost them?</li>
+        <li>A plant made a profit per hour but its LCOE is above the price. Should it have been built?</li>
+        <li>Low wind this round: what happened to the price, and who gained?</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Play it again with one change</h3>
+      <table>
+        <tr><th>Game</th><th>Change</th><th>Lesson</th></tr>
+        <tr><td>1</td><td>Defaults, pay-as-clear</td><td>Bid your marginal cost</td></tr>
+        <tr><td>2</td><td>Pay-as-bid</td><td>Guessing the price; same outcome?</td></tr>
+        <tr><td>3</td><td>PyPSA 2020 vs 2025</td><td>The gas price spike moves CCGT behind coal</td></tr>
+        <tr><td>4</td><td>CO₂ 30 → 100 €/t</td><td>Fuel switch: coal and lignite get expensive</td></tr>
+        <tr><td>5</td><td>Hide marginal cost</td><td>Bidding without knowing your costs</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="foot"><span>Debrief</span><span>10 / 11</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide" aria-label="Slide 11: cheat sheet">
+  <p class="eyebrow">Cheat sheet</p>
+  <h2>On the day</h2>
+  <div class="cols">
+    <div>
+      <ol class="small">
+        <li>Open <code>host.html</code>, choose rounds, pricing and screens, <b>Create game</b>.</li>
+        <li>Show the projector: code + QR. Wait for the players (add computer players if needed).</li>
+        <li>Check the demand, <b>Open round 1</b>. Give 1–2 minutes.</li>
+        <li><b>Close bidding &amp; clear market</b>. Discuss the chart.</li>
+        <li>Repeat. <b>Finish game</b>, show the ranking, download the CSV.</li>
+      </ol>
+      <div class="card y small"><b>Keep the host page open</b> during the game: it clears the market and runs the computer players.</div>
+    </div>
+    <div>
+      <table>
+        <tr><th>Problem</th><th>Fix</th></tr>
+        <tr><td>Page stuck on “Loading…”</td><td>Check <code>js/config.js</code>; reload with <kbd>Ctrl</kbd>+<kbd>F5</kbd></td></tr>
+        <tr><td>“All plants are taken”</td><td>Raise or empty <b>Max plants</b> (only set in advanced settings)</td></tr>
+        <tr><td>A student reloaded</td><td>Nothing to do: they keep their plant</td></tr>
+        <tr><td>Host tab closed</td><td>Open <code>host.html</code> → <b>Resume</b></td></tr>
+        <tr><td>Price at 300 €/MWh</td><td>Demand above supply: lower it next round</td></tr>
+      </table>
+      <p class="small muted" style="margin-top:.6em">Cost data: PyPSA technology-data (CC-BY-4.0), github.com/PyPSA/technology-data. Full details in the README.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Cheat sheet</span><span>11 / 11</span></div>
+</section>
+</main>
+
+<nav aria-label="Slides">
+  <button type="button" id="prev" aria-label="Previous slide">←</button>
+  <output id="count" aria-live="polite">1 / 11</output>
+  <button type="button" id="next" aria-label="Next slide">→</button>
+  <button type="button" id="full" aria-label="Full screen">⛶</button>
+</nav>
+
+<script>
+  (function () {
+    var slides = document.querySelectorAll('.slide');
+    var i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+    function show(n) {
+      i = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach(function (s, k) { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k === i ? 'false' : 'true'); });
+      document.getElementById('count').textContent = (i + 1) + ' / ' + slides.length;
+      history.replaceState(null, '', '#' + (i + 1));
+    }
+    document.getElementById('prev').onclick = function () { show(i - 1); };
+    document.getElementById('next').onclick = function () { show(i + 1); };
+    document.getElementById('full').onclick = function () {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+    };
+    document.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (['ArrowRight', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0 && e.target.tagName !== 'BUTTON') { e.preventDefault(); show(i + 1); }
+      else if (['ArrowLeft', 'PageUp', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); show(i - 1); }
+      else if (e.key === 'Home') show(0);
+      else if (e.key === 'End') show(slides.length - 1);
+      else if (e.key === 'f' || e.key === 'F') document.getElementById('full').click();
+    });
+    var x0 = null;
+    document.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1));
+    });
+    show(i);
+  }());
+</script>
+</body>
+</html>
