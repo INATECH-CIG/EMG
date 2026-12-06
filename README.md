@@ -39,11 +39,15 @@ and the details in backup slides after the end.
 
 ## Instructor password
 
-`host.html` asks for a password once per browser: **`EMG-INATECH`**. It is printed on slide 11 of the instructor guide, right after
-the slide on where the data is stored. It is **not a security measure** (it is in this README and in [js/host.js](js/host.js));
-its only purpose is that a new host reads what the game does and where the players' data goes before running a game.
-To change it, edit `HOST_PASSWORD` in [js/host.js](js/host.js) and slide 11 of the guide. To be asked again, clear the
-`mog_host_unlocked` key in the browser's local storage.
+Password: **`EMG-INATECH`**
+
+The **Instructor** card on the landing page (`index.html`) asks for it once per browser. It unlocks the **Host a game** button
+and the instructor guide; opening `host.html` or `docs/instructor-guide.html` directly in a locked browser goes back to the landing page.
+**Lock again on this computer** on the card locks it again.
+
+It is **not a security measure**: the site is static, and the password is in this README and in [js/hostlock.js](js/hostlock.js).
+Its only purpose is that a new host reads this README (what the game does, and where the players' data goes, below) before running a game.
+To change it, edit `PASSWORD` in [js/hostlock.js](js/hostlock.js) and this section.
 
 ## Where the data is stored
 
@@ -182,7 +186,8 @@ python analysis/merit_order_from_game.py merit_order_game_ABCD.csv 3
 
 | File | Purpose |
 |---|---|
-| `index.html` | Landing page: join with a code, or host |
+| `index.html` | Landing page: join with a code, or unlock and host |
+| `js/hostlock.js` | Instructor password: unlocks the host page and the guide |
 | `host.html`, `js/host.js` | Instructor: setup, round control, market clearing, private monitor |
 | `screen.html`, `js/screen.js` | Projector view (public information only) |
 | `play.html`, `js/play.js` | Student view: plant, bid, result |
