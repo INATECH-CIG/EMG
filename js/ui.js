@@ -61,29 +61,67 @@ export function techBadge(tech) {
 
 export function leaderboardTable(game, highlight) {
   const list = standings(game);
-  return `<table class="tbl"><thead><tr><th>#</th><th>Player</th><th>Plant</th><th class="n">Total profit</th></tr></thead><tbody>
-    ${list.map((r) => `<tr class="${r.id === highlight ? 'me' : ''}"><td>${r.rank}</td><td>${esc(r.name)}</td>
+  return `<div class="scroll"><table class="tbl"><caption class="sr-only">Ranking by total profit</caption><thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Plant</th><th scope="col" class="n">Total profit</th></tr></thead><tbody>
+    ${list.map((r) => `<tr class="${r.id === highlight ? 'me' : ''}"><td>${r.rank}</td><td>${esc(r.name)}${r.id === highlight ? ' <span class="sr-only">(you)</span>' : ''}</td>
       <td>${r.plant ? techBadge(r.plant.tech) : ''}</td><td class="n strong ${r.profit < 0 ? 'neg' : ''}">${eur(r.profit)}</td></tr>`).join('')}
-    </tbody></table>`;
+    </tbody></table></div>`;
 }
 
-/** Hover tooltips for any element with a data-tip attribute inside root. */
+/** Decorative emoji: hidden from screen readers (the text label next to it says the same). */
+export const ico = (e) => `<span class="ico" aria-hidden="true">${e}</span>`;
+
+/**
+ * Screen reader announcement (polite). Used for things that change without the user
+ * doing anything, such as "Round 2: bidding is open", and for confirmations.
+ */
+export function announce(msg) {
+  let el = document.getElementById('announcer');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'announcer';
+    el.className = 'sr-only';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  el.textContent = '';
+  setTimeout(() => { el.textContent = msg; }, 60);
+}
+
+/**
+ * Tooltips for any element with a data-tip attribute inside root:
+ * on mouse hover, on tap (phones and tablets), and on keyboard focus.
+ */
 export function attachTooltips(root) {
   let tip = $('#tooltip');
-  if (!tip) { tip = document.createElement('div'); tip.id = 'tooltip'; document.body.appendChild(tip); }
-  const show = (e) => {
-    const t = e.target.closest('[data-tip]');
-    if (!t || !root.contains(t)) { tip.style.display = 'none'; return; }
+  if (!tip) { tip = document.createElement('div'); tip.id = 'tooltip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+  const hide = () => { tip.style.display = 'none'; };
+  const place = (t, x0, y0) => {
     tip.innerHTML = t.dataset.tip;
     tip.style.display = 'block';
     const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
-    let x = e.clientX + pad, y = e.clientY + pad;
-    if (x + w > innerWidth - 8) x = e.clientX - w - pad;
-    if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+    let x = x0 + pad, y = y0 + pad;
+    if (x + w > innerWidth - 8) x = Math.max(8, x0 - w - pad);
+    if (y + h > innerHeight - 8) y = Math.max(8, y0 - h - pad);
     tip.style.left = `${x}px`; tip.style.top = `${y}px`;
   };
-  root.addEventListener('mousemove', show);
-  root.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  const at = (e) => {
+    const t = e.target.closest?.('[data-tip]');
+    if (!t || !root.contains(t)) { hide(); return; }
+    place(t, e.clientX, e.clientY);
+  };
+  root.addEventListener('mousemove', at);
+  root.addEventListener('click', at);
+  root.addEventListener('mouseleave', hide);
+  root.addEventListener('focusin', (e) => {
+    const t = e.target.closest?.('[data-tip]');
+    if (!t) { hide(); return; }
+    const r = t.getBoundingClientRect();
+    place(t, r.left + r.width / 2, r.top);
+  });
+  root.addEventListener('focusout', hide);
+  document.addEventListener('scroll', hide, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
 }
 
 export function download(filename, text, type = 'text/csv') {

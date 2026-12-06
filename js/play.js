@@ -4,9 +4,9 @@ import { TECH, randomPlant, shownFacts } from './market.js';
 import { meritOrderChart } from './charts.js';
 import {
   $, esc, num, eur, price, roundKey, values, plantOf, ownerName, attachTooltips, standings, cleared, outdatedGameMessage,
-  leaderboardTable,
+  leaderboardTable, ico, announce,
 } from './ui.js';
-import { PHASE_LABEL, plantFactsList, availabilityKpis } from './views.js';
+import { PHASE_LABEL, plantFactsList, availabilityKpis, offersTable } from './views.js';
 
 const store = await getStore();
 const app = $('#app');
@@ -19,6 +19,7 @@ const meKey = `mog_me_${code}`;
 let me = JSON.parse(sessionStorage.getItem(meKey) || 'null');
 let game = null;
 let viewKey = '';
+let spokenKey = '';
 const gamePath = `games/${code}`;
 
 $('#hdr-game').textContent = code;
@@ -83,9 +84,28 @@ function renderJoin() {
 }
 
 // ---------------------------------------------------------------------------
+/** Tell screen reader users when the instructor moves the game on. */
+function announcePhase() {
+  const { phase, round } = game.meta;
+  const key = `${phase}|${round}`;
+  if (key === spokenKey) return;
+  const first = !spokenKey;
+  spokenKey = key;
+  if (first && phase === 'lobby') return;
+  const res = game.rounds?.[roundKey(round)]?.result;
+  const msg = {
+    lobby: 'Waiting for the instructor to start.',
+    bidding: `Round ${round}: bidding is open. Enter your price.`,
+    results: `Round ${round} results are in.${res ? ` Clearing price ${price(res.price)}.` : ''}`,
+    finished: 'Game over. See the final ranking.',
+  }[phase];
+  if (msg) announce(msg);
+}
+
 function render() {
   const { phase, round } = game.meta;
   $('#hdr-me').textContent = ownerName(game, me.owner);
+  announcePhase();
   renderStatus();
   const plant = plantOf(game, me.owner);
   if (phase === 'bidding') {
@@ -96,7 +116,9 @@ function render() {
   } else {
     viewKey = `${phase}|${round}`;
     const top = app.scrollTop;
+    const tableOpen = !!app.querySelector('details[open]');
     app.innerHTML = `<div class="inner">${phase === 'lobby' ? lobbyView(plant) : resultView(plant)}</div>`;
+    if (tableOpen && app.querySelector('details')) app.querySelector('details').open = true;
     app.scrollTop = top;
   }
 }
@@ -107,14 +129,14 @@ function renderStatus() {
   const rd = game.rounds?.[roundKey(round)] || {};
   const plant = plantOf(game, me.owner);
   const s = standings(game).find((x) => x.id === me.owner);
-  const step = { lobby: 'Waiting for the start', bidding: '📈 Submit your bid', results: '📊 Market result', finished: '🏁 Game over' }[phase];
+  const step = { lobby: 'Waiting for the start', bidding: `${ico('📈')} Submit your bid`, results: `${ico('📊')} Market result`, finished: `${ico('🏁')} Game over` }[phase];
   let third = `<div class="stat"><div class="v">${c.rounds}</div><div class="k">rounds</div></div>`;
   if (phase === 'bidding') third = `<div class="stat"><div class="v">${num(rd.demand)} MW</div><div class="k">demand</div></div>`;
   if (phase === 'results' && rd.result) third = `<div class="stat"><div class="v">${price(rd.result.price)}</div><div class="k">clearing price</div></div>`;
   $('#status').innerHTML = `
-    <div class="phase">${round ? `<span>Round ${round}/${c.rounds}</span>` : ''}<span>${step || PHASE_LABEL[phase]}</span></div>
+    <div class="phase">${round ? `<span class="round">Round ${round} of ${c.rounds}</span>` : ''}<span>${step || PHASE_LABEL[phase]}</span></div>
     <div class="stats">
-      <div class="stat"><div class="v">${plant ? `${TECH[plant.tech].icon} ${esc(TECH[plant.tech].short)}` : '–'}</div><div class="k">your plant</div></div>
+      <div class="stat"><div class="v">${plant ? `${ico(TECH[plant.tech].icon)} ${esc(TECH[plant.tech].short)}` : '–'}</div><div class="k">your plant</div></div>
       <div class="stat"><div class="v">${plant ? num(plant.capacity) : '–'} MW</div><div class="k">capacity</div></div>
       ${third}
       <div class="stat"><div class="v ${(s?.profit ?? 0) < 0 ? 'neg' : ''}">${eur(s?.profit ?? 0)}</div><div class="k">total profit${cleared(game).length && s ? ` · #${s.rank}` : ''}</div></div>
@@ -125,13 +147,13 @@ function renderStatus() {
 function plantCard(p) {
   if (!p) return '<div class="panel"><p class="muted">No plant assigned.</p></div>';
   const T = TECH[p.tech];
-  return `<div class="panel"><div class="plant-head"><div class="icon" style="background:${T.color}26">${T.icon}</div>
+  return `<div class="panel"><div class="plant-head"><div class="icon" style="background:${T.color}26" aria-hidden="true">${T.icon}</div>
       <div><h2 style="margin:0">Your power plant: ${esc(T.label)}</h2><div class="muted small">${num(p.capacity)} MW installed</div></div></div>
     ${plantFactsList(p, game.config)}</div>`;
 }
 
 function lobbyView(p) {
-  return `<div class="panel"><h2>Welcome, ${esc(ownerName(game, me.owner))}! 🎉</h2>
+  return `<div class="panel"><h2>Welcome, ${esc(ownerName(game, me.owner))}! ${ico('🎉')}</h2>
       <p>You run a power plant. Each round you tell the market <b>at what price</b> you are willing to sell your electricity.
       Offers are sorted from cheapest to most expensive and accepted until demand is covered. Wait for the instructor to start.</p></div>
     ${plantCard(p)}`;
@@ -143,17 +165,21 @@ function renderBidView(p) {
   const rd = game.rounds?.[roundKey(round)] || {};
   const a = rd.avail?.[p?.tech] ?? 1;
   const prev = rd.bids?.[me.owner]?.[p?.id];
+  const showMc = shownFacts(c).includes('mc');
   app.innerHTML = `<div class="inner">
-    <form class="panel" id="bidform">
-      <h2>Round ${round}: what price do you offer? (€/MWh)</h2>
-      <p class="small muted" style="margin:0 0 .5rem">Demand is <b>${num(rd.demand)} MW</b>.
-        ${a < 1 ? `Weather: your plant can produce <b>${Math.round(a * 100)}%</b> of its capacity this round (${num(p.capacity * a)} MW).` : `Your plant can offer ${num(p.capacity)} MW.`}
-        ${c.pricing === 'pab' ? 'If accepted you are paid <b>your own bid</b>.' : 'If accepted you are paid the <b>clearing price</b>, whatever you bid.'}
-        Offers above the price that clears the market are not accepted.</p>
-      <div class="bidrow"><div class="icon">${TECH[p.tech].icon}</div>
-        <div><div class="nm">${esc(TECH[p.tech].label)}</div>${shownFacts(c).includes('mc') ? `<div class="fx">marginal cost <b>${price(p.mc)}</b></div>` : ''}</div>
-        <input id="bid" type="number" inputmode="decimal" step="0.1" min="0" max="${c.priceCap}" value="${prev ?? ''}" placeholder="€/MWh" aria-label="Your bid"></div>
-      <div class="bidbar"><button class="big" type="submit">Submit bid</button><span id="bidmsg" class="small"></span></div>
+    <form class="panel" id="bidform" novalidate>
+      <h2>Round ${round}: what price do you offer?</h2>
+      <ul class="bid-facts">
+        <li><span>Demand this round: <b>${num(rd.demand)} MW</b></span></li>
+        <li><span>${a < 1 ? `Weather: your plant can produce <b>${Math.round(a * 100)}%</b> of its capacity (${num(p.capacity * a)} MW).` : `Your plant can offer <b>${num(p.capacity)} MW</b>.`}</span></li>
+        <li><span>${c.pricing === 'pab' ? 'If accepted you are paid <b>your own bid</b>.' : 'If accepted you are paid the <b>clearing price</b>, whatever you bid.'}</span></li>
+      </ul>
+      <div class="bidrow"><div class="icon" aria-hidden="true">${TECH[p.tech].icon}</div>
+        <div><div class="nm">${esc(TECH[p.tech].label)}</div>${showMc ? `<div class="fx">Marginal cost <b>${price(p.mc)}</b></div>` : ''}</div>
+        <label class="bid-label" for="bid">Your bid <span class="hint">(0 – ${num(c.priceCap)} €/MWh)</span></label>
+        <div class="bid-input"><input id="bid" type="number" inputmode="decimal" step="0.1" min="0" max="${c.priceCap}" value="${prev ?? ''}"
+          placeholder="0" aria-describedby="bidmsg" autocomplete="off"><span class="unit" aria-hidden="true">€/MWh</span></div></div>
+      <div class="bidbar"><button class="big" type="submit">Submit bid</button><span id="bidmsg" class="small" aria-live="polite"></span></div>
     </form>
     ${plantCard(p)}</div>`;
   $('#bidform').onsubmit = async (e) => {
@@ -161,15 +187,17 @@ function renderBidView(p) {
     if (game.meta.phase !== 'bidding' || game.meta.round !== round) return;
     const v = Number($('#bid').value);
     if ($('#bid').value.trim() === '' || !Number.isFinite(v) || v < 0 || v > c.priceCap) {
-      $('#bidmsg').innerHTML = `<span class="neg">Enter a price between 0 and ${num(c.priceCap)} €/MWh.</span>`;
+      $('#bidmsg').innerHTML = `<span class="neg">⚠ Enter a price between 0 and ${num(c.priceCap)} €/MWh.</span>`;
+      $('#bid').setAttribute('aria-invalid', 'true');
       $('#bid').focus(); return;
     }
+    $('#bid').removeAttribute('aria-invalid');
     const rk = roundKey(round);
     await store.update(gamePath, {
       [`rounds/${rk}/bids/${me.owner}`]: { [p.id]: Math.round(v * 10) / 10 },
       [`rounds/${rk}/submittedBy/${me.owner}`]: { name: ownerName(game, me.owner), at: Date.now() },
     });
-    toast('Bid submitted ✓');
+    toast(`Bid of ${price(Math.round(v * 10) / 10)} submitted ✓`);
   };
 }
 
@@ -178,8 +206,10 @@ function syncBidForm(p) {
   const rd = game.rounds?.[roundKey(game.meta.round)] || {};
   const msg = $('#bidmsg');
   if (!msg) return;
-  if (rd.submittedBy?.[me.owner]) msg.innerHTML = '<span class="pill ok">✓ Submitted</span> <span class="muted">You can change it until bidding closes.</span>';
-  else if (!msg.querySelector('.neg')) msg.innerHTML = '<span class="muted">Not submitted yet.</span>';
+  if (rd.submittedBy?.[me.owner]) {
+    if (!msg.querySelector('.ok')) msg.innerHTML = '<span class="pill ok">✓ Submitted</span> <span class="muted">You can change it until bidding closes.</span>';
+  }
+  else if (!msg.querySelector('.neg') && !msg.querySelector('.wait')) msg.innerHTML = '<span class="muted wait">Not submitted yet.</span>';
   const inp = $('#bid');
   const current = rd.bids?.[me.owner]?.[p?.id];
   if (inp && inp.value === '' && current != null) inp.value = current;
@@ -191,16 +221,22 @@ function syncBidForm(p) {
 function plantLesson(o, res) {
   const P = res.price;
   const margin = (P - o.mc) * o.available;
-  if (o.bid == null) return P > o.mc ? `🚫 You did not bid, so your plant was not offered. At ${price(P)} it would have earned ${eur(margin)}.` : '🚫 You did not bid, so your plant was not offered.';
+  if (o.bid == null) return P > o.mc ? `${ico('🚫')} You did not bid, so your plant was not offered. At ${price(P)} it would have earned ${eur(margin)}.` : `${ico('🚫')} You did not bid, so your plant was not offered.`;
   if (o.dispatched <= 0) {
-    if (o.bid > P && o.mc < P) return `❌ Your bid (${price(o.bid)}) was above the clearing price, so your plant was left out, although it only costs ${price(o.mc)}. You missed ${eur(margin)}.`;
+    if (o.bid > P && o.mc < P) return `${ico('❌')} Your bid (${price(o.bid)}) was above the clearing price, so your plant was left out, although it only costs ${price(o.mc)}. You missed ${eur(margin)}.`;
     return `✓ Not dispatched. The price (${price(P)}) was below your marginal cost (${price(o.mc)}), so staying off was right.`;
   }
   const paid = res.pricing === 'pab' ? o.bid : P;
-  if (paid < o.mc) return `⚠️ Produced at a loss: you got ${price(paid)} but it costs ${price(o.mc)}. Never bid below your marginal cost.`;
-  if (o.bid === P && o.bid > o.mc) return `🎯 Your plant <b>set the price</b>, with a mark-up of ${price(o.bid - o.mc)}. A little higher and it would have been left out.`;
-  if (o.dispatched < o.available - 0.5) return `◐ Partly dispatched (${num(o.dispatched)} of ${num(o.available)} MW): your plant was the last one needed.`;
+  if (paid < o.mc) return `${ico('⚠️')} Produced at a loss: you got ${price(paid)} but it costs ${price(o.mc)}. Never bid below your marginal cost.`;
+  if (o.bid === P && o.bid > o.mc) return `${ico('🎯')} Your plant <b>set the price</b>, with a mark-up of ${price(o.bid - o.mc)}. A little higher and it would have been left out.`;
+  if (o.dispatched < o.available - 0.5) return `${ico('◐')} Partly dispatched (${num(o.dispatched)} of ${num(o.available)} MW): your plant was the last one needed.`;
   return `✓ Dispatched: you earned ${price(paid - o.mc)} on every MWh.`;
+}
+
+/** Draw the chart at about the size it is shown, so its labels stay readable on a phone. */
+function chartWidth() {
+  const w = (app.clientWidth || 640) - 64;
+  return Math.round(Math.max(340, Math.min(640, innerWidth >= 820 ? w * 0.6 : w)));
 }
 
 function resultView(p) {
@@ -218,7 +254,8 @@ function resultView(p) {
   return `<div class="cols">
     <div class="panel">${head}
       <p class="small muted" style="margin:0 0 .3rem">Clearing price ${price(res.price)} · demand ${num(res.demand)} MW${res.unserved > 0 ? ` · <b class="neg">${num(res.unserved)} MW not covered → price cap</b>` : ''}</p>
-      ${meritOrderChart(res, { names, highlight: me.owner, width: 640 })}
+      ${meritOrderChart(res, { names, highlight: me.owner, width: chartWidth() })}
+      ${offersTable(game, res, me.owner)}
       ${availabilityKpis(rd) ? `<div class="kpis" style="margin-top:.5rem">${availabilityKpis(rd)}</div>` : ''}</div>
     <div>
       ${mine ? `<div class="panel"><h2>What happened to your plant</h2>

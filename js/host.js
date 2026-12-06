@@ -5,9 +5,9 @@ import {
 } from './market.js';
 import {
   $, esc, num, eur, price, roundKey, values, plantOf, techBadge, attachTooltips, download, resultsCsv,
-  standings, owners, cleared, outdatedGameMessage,
+  standings, owners, cleared, outdatedGameMessage, ico, announce,
 } from './ui.js';
-import { PHASE_LABEL, joinCard, lobbyList, resultsCard, availabilityKpis } from './views.js';
+import { PHASE_LABEL, joinCard, lobbyList, resultsCard, availabilityKpis, progressSteps } from './views.js';
 
 const store = await getStore();
 const app = $('#app');
@@ -26,7 +26,7 @@ const RANGES = [
   ['mc', 'Marginal cost', '€/MWh'],
   ['opex', 'Opex', 'M€/year'],
   ['capex', 'Capex', 'M€'],
-  ['avail', 'Availability', '% of capacity'],
+  ['avail', 'Availability', '%'],
 ];
 let adv = null;
 
@@ -39,32 +39,38 @@ function renderCreate() {
   const last = localStorage.getItem('mog_host_last');
   app.innerHTML = `
     ${mode === 'local' ? localBanner() : ''}
-    ${last ? `<div class="card row"><span>Continue your last game <b>${esc(last)}</b>?</span><a class="btn secondary" href="host.html?game=${esc(last)}">Resume</a></div>` : ''}
-    <form class="card" id="create">
+    ${last ? `<div class="card plain row"><span>Continue your last game <b>${esc(last)}</b>?</span><span class="spacer"></span><a class="btn" href="host.html?game=${esc(last)}">Resume game ${esc(last)}</a></div>` : ''}
+    <form class="card" id="create" novalidate>
       <h1>New game</h1>
-      <p class="muted">Every player gets one random power plant and bids its electricity into the market each round.
+      <p class="lead">Every player gets one random power plant and bids its electricity into the market each round.
         The market is cleared in merit order: cheapest bids first, until demand is covered.</p>
       <div class="form-grid">
-        <div><label for="rounds">Number of rounds</label><input id="rounds" type="number" min="1" max="10" value="3"></div>
-        <div><label for="pricing">Pricing rule</label><select id="pricing">
-          <option value="uniform">Pay-as-clear: everyone gets the clearing price</option>
-          <option value="pab">Pay-as-bid: everyone gets their own bid</option></select></div>
-        <div><label for="nai">Computer players <span class="hint">(optional, more can be added later)</span></label>
-          <input id="nai" type="number" min="0" max="10" value="0"></div>
-        <div><label for="aistrat">How computer players bid</label><select id="aistrat">
-          <option value="mixed">Mixed (marginal cost and random, in turn)</option>
-          ${Object.entries(AI_STRATEGIES).map(([k, v]) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}: ${esc(v)}</option>`).join('')}</select></div>
+        <div><label for="rounds">Number of rounds</label><input id="rounds" type="number" inputmode="numeric" min="1" max="10" value="3" aria-describedby="rounds-help">
+          <p class="field-help" id="rounds-help">1 to 10. You can end the game early.</p></div>
+        <div><label for="pricing">Pricing rule</label><select id="pricing" aria-describedby="pricing-help">
+          <option value="uniform">Pay-as-clear</option>
+          <option value="pab">Pay-as-bid</option></select>
+          <p class="field-help" id="pricing-help">Pay-as-clear: everyone gets the clearing price. Pay-as-bid: everyone gets their own bid.</p></div>
+        <div><label for="nai">Computer players</label>
+          <input id="nai" type="number" inputmode="numeric" min="0" max="10" value="0" aria-describedby="nai-help">
+          <p class="field-help" id="nai-help">Optional. You can add more in the lobby.</p></div>
+        <div><label for="aistrat">How computer players bid</label><select id="aistrat" aria-describedby="aistrat-help">
+          <option value="mixed">Mixed</option>
+          ${Object.keys(AI_STRATEGIES).map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>
+          <p class="field-help" id="aistrat-help">${['Mixed: marginal cost and random, in turn.', ...Object.entries(AI_STRATEGIES).map(([k, v]) => `${k[0].toUpperCase() + k.slice(1)}: ${esc(v)}`)].join(' ')}</p></div>
       </div>
-      <details class="adv" id="adv"><summary>Advanced settings <span class="muted small">(technologies, value ranges, what players see, extra fields)</span></summary>
+      <details class="adv" id="adv"><summary>Advanced settings <span class="hint">technologies, value ranges, what players see, extra fields</span></summary>
         <div id="adv-body"></div></details>
-      <p style="margin-top:1.2rem"><button class="big" type="submit">Create game</button></p>
+      <p id="create-err" class="error" role="alert"></p>
+      <div class="btn-row"><button class="big" type="submit">Create game</button></div>
     </form>`;
   adv = loadAdvanced();
   renderAdvanced();
   $('#create').onsubmit = async (e) => {
     e.preventDefault();
     const settings = advancedConfig();
-    if (typeof settings === 'string') { $('#adv').open = true; alert(settings); return; }
+    if (typeof settings === 'string') { $('#adv').open = true; $('#create-err').textContent = settings; $('#create-err').scrollIntoView({ block: 'center' }); return; }
+    $('#create-err').textContent = '';
     localStorage.setItem(ADV_KEY, JSON.stringify(adv));
     const config = {
       version: 2,
@@ -119,27 +125,29 @@ function loadAdvanced() {
 function renderAdvanced() {
   const body = $('#adv-body');
   const P = adv.plants;
-  const rangeCells = (t) => RANGES.map(([k]) => `<td><div class="range">
-      <input type="number" step="any" min="0" data-t="${t}" data-k="${k}" data-i="0" value="${esc(P[t][k][0])}" aria-label="${esc(`${TECH[t].label} ${k} min`)}">
-      <span>–</span>
-      <input type="number" step="any" min="0" data-t="${t}" data-k="${k}" data-i="1" value="${esc(P[t][k][1])}" aria-label="${esc(`${TECH[t].label} ${k} max`)}"></div></td>`).join('');
+  const rangeCells = (t) => RANGES.map(([k, label, unit]) => `<td>
+      <span class="cell-label" aria-hidden="true">${esc(label)} <span class="unit">${esc(unit)}</span></span>
+      <div class="range" role="group" aria-label="${esc(`${TECH[t].label}: ${label} in ${unit}`)}">
+      <input type="number" inputmode="decimal" step="any" min="0" data-t="${t}" data-k="${k}" data-i="0" value="${esc(P[t][k][0])}" aria-label="${esc(`${TECH[t].label} ${label} minimum, ${unit}`)}">
+      <span class="dash" aria-hidden="true">–</span>
+      <input type="number" inputmode="decimal" step="any" min="0" data-t="${t}" data-k="${k}" data-i="1" value="${esc(P[t][k][1])}" aria-label="${esc(`${TECH[t].label} ${label} maximum, ${unit}`)}"></div></td>`).join('');
   body.innerHTML = `
     <h3>Technologies</h3>
     <p class="small muted">Untick a technology to leave it out. <b>Max plants</b> limits how many players get that type (empty = no limit).
-      For each value give a range: every plant draws its own number in it. Use the same number twice for a fixed value.
+      Each value is a <b>min – max</b> range: every plant draws its own number in it. Use the same number twice for a fixed value.
       Availability below 100&nbsp;% is drawn again every round (the weather).</p>
-    <div class="scroll"><table class="tbl adv-tbl"><thead><tr><th>Use</th><th>Technology</th><th>Max plants</th>
-      ${RANGES.map(([, l, u]) => `<th>${esc(l)}<br><span class="muted">${esc(u)}, min – max</span></th>`).join('')}</tr></thead><tbody>
+    <div class="scroll adv-scroll"><table class="tbl adv-tbl"><caption class="sr-only">Technology settings</caption><thead><tr><th scope="col">Use</th><th scope="col">Technology</th><th scope="col">Max plants</th>
+      ${RANGES.map(([, l, u]) => `<th scope="col">${esc(l)}<span class="unit">${esc(u)}, min – max</span></th>`).join('')}</tr></thead><tbody>
       ${TECH_ORDER.map((t) => `<tr class="${P[t].enabled ? '' : 'off'}">
-        <td><input type="checkbox" data-t="${t}" data-k="enabled" ${P[t].enabled ? 'checked' : ''} aria-label="Use ${esc(TECH[t].label)}"></td>
-        <td class="strong">${TECH[t].icon} ${esc(TECH[t].label)}</td>
-        <td><input type="number" min="0" step="1" class="count" data-t="${t}" data-k="count" value="${esc(P[t].count)}" placeholder="no limit"></td>
+        <td class="use"><label title="Use ${esc(TECH[t].label)}"><input type="checkbox" data-t="${t}" data-k="enabled" ${P[t].enabled ? 'checked' : ''} aria-label="Use ${esc(TECH[t].label)}"></label></td>
+        <th scope="row" class="tname">${ico(TECH[t].icon)} ${esc(TECH[t].label)}${P[t].enabled ? '' : '<span class="sr-only"> (not used)</span>'}</th>
+        <td><span class="cell-label" aria-hidden="true">Max plants</span><input type="number" inputmode="numeric" min="0" step="1" class="count" data-t="${t}" data-k="count" value="${esc(P[t].count)}" placeholder="no limit" aria-label="${esc(`${TECH[t].label} maximum number of plants (empty = no limit)`)}"></td>
         ${rangeCells(t)}</tr>`).join('')}
     </tbody></table></div>
     <p class="small muted" id="adv-sum"></p>
 
     <h3 style="margin-top:1rem">What players see about their plant</h3>
-    <div class="checks">${Object.entries(FACTS).map(([f, x]) => `<label class="check"><input type="checkbox" data-show="${f}" ${adv.show[f] ? 'checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>
+    <fieldset class="checks" style="border:0;padding:0;margin:0"><legend class="sr-only">Facts shown to players</legend>${Object.entries(FACTS).map(([f, x]) => `<label class="check"><input type="checkbox" data-show="${f}" ${adv.show[f] ? 'checked' : ''}> ${esc(x.label)}</label>`).join('')}</fieldset>
     <p class="small muted">Technology and capacity are always shown. You see everything on this page. Hiding the marginal cost makes bidding a guessing game: try it in a later game.</p>
 
     <h3 style="margin-top:1rem">Extra fields</h3>
@@ -147,15 +155,15 @@ function renderAdvanced() {
       Per technology, type a number (<code>50</code>), a range (<code>40-60</code>, each plant draws its own value) or any text. Leave it empty to not show the field for that type.</p>
     ${adv.extras.map((x, i) => `<div class="extra">
       <div class="form-grid">
-        <div><label>Name</label><input data-x="${i}" data-xk="label" value="${esc(x.label)}" maxlength="40" placeholder="e.g. CO₂ emissions"></div>
-        <div><label>Unit <span class="hint">(optional)</span></label><input data-x="${i}" data-xk="unit" value="${esc(x.unit)}" maxlength="20" placeholder="e.g. t/MWh"></div>
-        <div><label>Explanation <span class="hint">(optional)</span></label><input data-x="${i}" data-xk="desc" value="${esc(x.desc)}" maxlength="140"></div>
+        <div><label for="x${i}-label">Name</label><input id="x${i}-label" data-x="${i}" data-xk="label" value="${esc(x.label)}" maxlength="40" placeholder="e.g. CO₂ emissions"></div>
+        <div><label for="x${i}-unit">Unit <span class="hint">(optional)</span></label><input id="x${i}-unit" data-x="${i}" data-xk="unit" value="${esc(x.unit)}" maxlength="20" placeholder="e.g. t/MWh"></div>
+        <div><label for="x${i}-desc">Explanation <span class="hint">(optional)</span></label><input id="x${i}-desc" data-x="${i}" data-xk="desc" value="${esc(x.desc)}" maxlength="140"></div>
       </div>
-      <div class="extra-vals">${TECH_ORDER.filter((t) => P[t].enabled).map((t) => `<div><label>${TECH[t].icon} ${esc(TECH[t].short)}</label>
-        <input data-x="${i}" data-xt="${t}" value="${esc(x.values?.[t] ?? '')}" maxlength="60"></div>`).join('')}</div>
-      <p style="margin:.5rem 0 0"><button type="button" class="secondary" data-xdel="${i}">Remove field</button></p></div>`).join('')}
-    <p class="row"><button type="button" class="secondary" id="xadd">+ Add field</button><span class="spacer"></span>
-      <button type="button" class="secondary" id="advreset">Reset advanced settings to defaults</button></p>`;
+      <div class="extra-vals">${TECH_ORDER.filter((t) => P[t].enabled).map((t) => `<div><label for="x${i}-${t}">${ico(TECH[t].icon)} ${esc(TECH[t].short)}</label>
+        <input id="x${i}-${t}" data-x="${i}" data-xt="${t}" value="${esc(x.values?.[t] ?? '')}" maxlength="60"></div>`).join('')}</div>
+      <p style="margin:.75rem 0 0"><button type="button" class="danger" data-xdel="${i}">Remove field${x.label ? ` “${esc(x.label)}”` : ''}</button></p></div>`).join('')}
+    <div class="btn-row"><button type="button" class="secondary" id="xadd">+ Add field</button><span class="spacer"></span>
+      <button type="button" class="ghost" id="advreset">Reset advanced settings to defaults</button></div>`;
   advSummary();
 }
 
@@ -172,7 +180,12 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (!adv || !el.closest('#adv-body')) return;
   const { t, k, i, show, x, xk, xt } = el.dataset;
-  if (t && k === 'enabled') { adv.plants[t].enabled = el.checked; renderAdvanced(); return; }
+  if (t && k === 'enabled') {
+    adv.plants[t].enabled = el.checked;
+    renderAdvanced();
+    $(`#adv-body input[data-t="${t}"][data-k="enabled"]`)?.focus();
+    return;
+  }
   if (t && k === 'count') adv.plants[t].count = el.value;
   else if (t && k) adv.plants[t][k][+i] = el.value;
   else if (show) adv.show[show] = el.checked;
@@ -184,11 +197,13 @@ document.addEventListener('click', (e) => {
   if (!adv || !e.target.closest('#adv-body')) return;
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.id === 'xadd') adv.extras.push({ label: '', unit: '', desc: '', values: {} });
-  else if (b.dataset.xdel != null) adv.extras.splice(+b.dataset.xdel, 1);
-  else if (b.id === 'advreset') { if (!confirm('Reset all advanced settings to the defaults?')) return; adv = defaultAdvanced(); }
+  let focus = null;
+  if (b.id === 'xadd') { adv.extras.push({ label: '', unit: '', desc: '', values: {} }); focus = `#x${adv.extras.length - 1}-label`; }
+  else if (b.dataset.xdel != null) { adv.extras.splice(+b.dataset.xdel, 1); focus = '#xadd'; }
+  else if (b.id === 'advreset') { if (!confirm('Reset all advanced settings to the defaults?')) return; adv = defaultAdvanced(); focus = '#advreset'; }
   else return;
   renderAdvanced();
+  if (focus) $(focus)?.focus();
 });
 
 /** game.config fields from the advanced settings, or an error message for the host. */
@@ -348,11 +363,15 @@ function render() {
   if (key !== controlsKey || !$('#controls')) {
     controlsKey = key;
     app.innerHTML = `${mode === 'local' ? localBanner() : ''}
-      <div class="row toolbar"><a class="btn secondary" href="screen.html?game=${esc(code)}" target="_blank">📽️ Open projector screen</a>
-        <span class="muted small">Share that window with the class. This page shows private data (live bids): keep it on your own screen.</span></div>
-      <div id="join"></div><div class="card" id="controls"></div><div id="live"></div>`;
+      <h1 class="sr-only">Host game ${esc(code)}</h1>
+      <div id="progress"></div>
+      <div class="row toolbar"><a class="btn secondary" href="screen.html?game=${esc(code)}" target="_blank" rel="noopener">${ico('📽️')} Open projector screen<span class="sr-only"> (opens in a new window)</span></a>
+        <span class="muted small" style="flex:1 1 280px">Show that window to the class. This page shows private data (live bids): keep it on your own screen.</span></div>
+      <section class="card next-step" id="controls" aria-labelledby="next-title"></section><div id="join"></div><div id="live"></div>`;
     renderControls();
+    if (phase !== 'lobby') announce(round ? `Round ${round}: ${PHASE_LABEL[phase]}` : PHASE_LABEL[phase]);
   }
+  $('#progress').innerHTML = progressSteps(game);
   $('#join').innerHTML = joinCard(game, phase === 'lobby');
   // Keep the suggested demand in step with the number of players, unless the host typed a value.
   const dem = $('#dem');
@@ -360,41 +379,60 @@ function render() {
     dem.oninput = () => { dem.dataset.dirty = '1'; };
     if (!dem.dataset.dirty) dem.value = defaultDemand(game, phase === 'lobby' ? 1 : round + 1);
   }
+  const lc = $('#lobby-count');
+  if (lc) lc.textContent = lobbyCount();
+  const bc = $('#bid-count');
+  if (bc) bc.textContent = `${Object.keys(game.rounds?.[roundKey(round)]?.bids || {}).length} of ${owners(game).length} bids in.`;
   renderLive();
+}
+
+function lobbyCount() {
+  const n = owners(game).length;
+  return n ? `${n} player${n === 1 ? ' has' : 's have'} joined.` : 'Nobody has joined yet. Show the projector screen so students can scan the QR code.';
 }
 
 function renderControls() {
   const { phase, round } = game.meta;
   const c = game.config;
   const el = $('#controls');
+  const head = (title) => `<p class="eyebrow">Next step</p><h2 id="next-title">${title}</h2>`;
   const openForm = (r, label) => `
-    <div class="row">
-      <label for="dem" style="margin:0">Round ${r} demand (MW)</label>
-      <input id="dem" type="number" min="1" value="${defaultDemand(game, r)}" style="width:130px">
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:0 1 200px"><label for="dem">Round ${r} demand (MW)</label>
+        <input id="dem" type="number" inputmode="numeric" min="1" value="${defaultDemand(game, r)}" aria-describedby="dem-help"></div>
       <button id="open" class="big">${label}</button>
     </div>
-    <p class="small muted" style="margin-bottom:0">Suggested from the installed capacity. Raise it to push expensive plants into the market, lower it to leave them out.</p>`;
+    <p class="field-help" id="dem-help">Suggested from the installed capacity. Raise it to push expensive plants into the market, lower it to leave them out.</p>`;
   if (phase === 'lobby') {
-    el.innerHTML = openForm(1, 'Start game: open bidding for round 1');
+    el.innerHTML = `${head('Wait for players, then start')}
+      <p class="muted" id="lobby-count" aria-live="polite">${lobbyCount()}</p>
+      ${openForm(1, 'Start game: open round 1')}`;
   } else if (phase === 'bidding') {
-    el.innerHTML = `<div class="row"><button id="next" class="big">Close bidding &amp; clear market</button>
-      <span class="muted">Players are submitting their bids.</span></div>`;
+    const rd = game.rounds?.[roundKey(round)] || {};
+    el.innerHTML = `${head(`Round ${round}: collect bids`)}
+      <div class="row"><button id="next" class="big">Close bidding &amp; clear market</button>
+      <span class="muted" id="bid-count" aria-live="polite">${Object.keys(rd.bids || {}).length} of ${owners(game).length} bids in.</span></div>`;
     $('#next').onclick = () => advance(closeBidding);
   } else if (phase === 'results') {
     el.innerHTML = round < c.rounds
-      ? `${openForm(round + 1, `Open bidding for round ${round + 1}`)}<p class="small muted" style="margin-bottom:0">Or <a href="#" id="finish">end the game now</a>.</p>`
-      : `<div class="row"><button id="finish" class="big">Finish game</button></div>`;
-    $('#finish').onclick = (e) => { e.preventDefault(); store.update(gamePath(), { 'meta/phase': 'finished' }); };
+      ? `${head(`Discuss round ${round}, then open round ${round + 1}`)}${openForm(round + 1, `Open round ${round + 1}`)}
+        <p class="small" style="margin-top:.75rem">Or <button type="button" class="ghost" id="finish">end the game now</button></p>`
+      : `${head('Last round done')}<div class="row"><button id="finish" class="big">Finish game and show final ranking</button></div>`;
+    $('#finish').onclick = (e) => {
+      e.preventDefault();
+      if (round < c.rounds && !confirm(`End the game after round ${round} of ${c.rounds}?`)) return;
+      store.update(gamePath(), { 'meta/phase': 'finished' });
+    };
   } else {
-    el.innerHTML = `<div class="row"><h2 style="margin:0">Game over</h2><span class="spacer"></span>
+    el.innerHTML = `<h2 id="next-title">Game over</h2><p class="muted">The final ranking is on the projector screen.</p><div class="row">
       <button id="csv" class="secondary">Download results (CSV)</button>
-      <a class="btn secondary" href="host.html" onclick="localStorage.removeItem('mog_host_last')">New game</a></div>`;
+      <a class="btn" href="host.html" onclick="localStorage.removeItem('mog_host_last')">New game</a></div>`;
     $('#csv').onclick = () => download(`merit_order_game_${code}.csv`, resultsCsv(game));
   }
   const open = $('#open');
   if (open) {
     open.onclick = () => {
-      if (!owners(game).length) { alert('Nobody has joined yet.'); return; }
+      if (!owners(game).length) { alert('Nobody has joined yet. Add a computer player or wait for students to join.'); return; }
       const r = phase === 'lobby' ? 1 : round + 1;
       advance(() => openRound(r, Math.max(1, Math.round(+$('#dem').value) || defaultDemand(game, r))));
     };
@@ -420,7 +458,7 @@ function renderLive() {
     const done = cleared(game);
     if (done.length && (phase === 'results' || phase === 'finished')) {
       const r = done.includes(viewRound) ? viewRound : done[done.length - 1];
-      parts.push(`<div class="row">${done.length > 1 ? `<label for="roundsel" style="margin:0">Show round</label>
+      parts.push(`<div class="row">${done.length > 1 ? `<label for="roundsel">Show round</label>
         <select id="roundsel" style="width:auto">${done.map((x) => `<option value="${x}" ${x === r ? 'selected' : ''}>Round ${x}</option>`).join('')}</select>` : ''}</div>`);
       parts.push(resultsCard(game, r, { table: true }));
     }
@@ -437,7 +475,7 @@ function slotsCard() {
   if (Object.values(slots).every((s) => s.max == null)) return '';
   const full = Object.values(slots).every((s) => s.left === 0);
   return `<div class="card"><h2>Plants handed out</h2><div class="kpis">${Object.entries(slots).map(([t, s]) =>
-    `<div class="kpi small-kpi"><div class="v">${s.used}${s.max == null ? '' : ` / ${s.max}`}</div><div class="k">${TECH[t].icon} ${esc(TECH[t].label)}</div></div>`).join('')}</div>
+    `<div class="kpi small-kpi"><div class="v">${s.used}${s.max == null ? '' : ` / ${s.max}`}</div><div class="k">${ico(TECH[t].icon)} ${esc(TECH[t].label)}</div></div>`).join('')}</div>
     ${full ? '<p class="neg" style="margin-bottom:0"><b>All plants are taken.</b> New players can\'t join this game.</p>' : ''}</div>`;
 }
 
@@ -445,14 +483,14 @@ function slotsCard() {
 function aiCard() {
   const lobby = game.meta.phase === 'lobby';
   const ais = Object.entries(game.participants || {}).filter(([, p]) => p.ai);
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">🤖 Computer players</h2>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${ico('🤖')} Computer players</h2>
       <button class="secondary" data-ai-add="1">+ Add computer player</button></div>
     <p class="small muted">Computer players get a random plant and bid as soon as bidding opens. They run in this browser, so keep this page open.</p>
-    ${ais.length ? `<table class="tbl"><tbody>${ais.map(([id, p]) => `<tr><td class="strong">${esc(p.name)}</td>
+    ${ais.length ? `<div class="scroll"><table class="tbl"><caption class="sr-only">Computer players</caption><tbody>${ais.map(([id, p]) => `<tr><td class="strong">${esc(p.name)}</td>
       <td>${plantOf(game, id) ? techBadge(plantOf(game, id).tech) : ''}</td>
-      <td><select data-ai-strat="${id}" style="width:auto">${Object.entries(AI_STRATEGIES).map(([k, v]) =>
+      <td><select data-ai-strat="${id}" style="width:auto;min-width:12rem" aria-label="How ${esc(p.name)} bids">${Object.entries(AI_STRATEGIES).map(([k, v]) =>
         `<option value="${k}" ${p.strategy === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}: ${esc(v)}</option>`).join('')}</select></td>
-      <td>${lobby ? `<button class="secondary" data-ai-del="${id}">Remove</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No computer players.</p>'}
+      <td>${lobby ? `<button class="danger" data-ai-del="${id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No computer players.</p>'}
   </div>`;
 }
 
@@ -471,13 +509,13 @@ function playersTable() {
     return `<tr><td>${s.rank}</td><td class="strong">${esc(s.name)}</td><td>${techBadge(p.tech)}</td>
       <td class="n">${num(p.capacity * (rd.avail?.[p.tech] ?? 1))} / ${num(p.capacity)} MW${a < 100 ? ` (${a}%)` : ''}</td>
       <td class="n">${price(p.mc)}</td>
-      <td class="n">${bid == null ? (phase === 'bidding' ? '<span class="pill">waiting</span>' : '<span class="muted">–</span>') : price(bid)}</td>
+      <td class="n">${bid == null ? (phase === 'bidding' ? '<span class="pill">⏳ waiting</span>' : '<span class="muted">–</span>') : price(bid)}</td>
       <td class="n ${bid != null && bid - p.mc < 0 ? 'neg' : ''}">${bid == null ? '' : num(bid - p.mc, 1)}</td>
       <td class="n">${res ? `${o ? num(o.dispatched) : 0} MW` : ''}</td>
       <td class="n ${s.profit < 0 ? 'neg' : ''}">${eur(s.profit)}</td></tr>`;
   });
   return `<div class="card"><h2>Players <span class="muted small">(private${phase === 'bidding' ? ', live bids' : ''})</span></h2>
-    <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Player</th><th>Plant</th><th class="n">Available</th>
-    <th class="n">Marginal cost</th><th class="n">Bid</th><th class="n">Mark-up</th><th class="n">${res ? `Dispatched R${round}` : 'Dispatched'}</th><th class="n">Total profit</th></tr></thead>
+    <div class="scroll" tabindex="0" role="region" aria-label="Players table"><table class="tbl"><thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Plant</th><th scope="col" class="n">Available</th>
+    <th scope="col" class="n">Marginal cost</th><th scope="col" class="n">Bid</th><th scope="col" class="n">Mark-up</th><th scope="col" class="n">${res ? `Dispatched R${round}` : 'Dispatched'}</th><th scope="col" class="n">Total profit</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table></div></div>`;
 }

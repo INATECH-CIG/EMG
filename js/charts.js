@@ -80,8 +80,9 @@ export function meritOrderChart(result, opts = {}) {
   }
   const dx = X(result.demand);
   parts.push(`<line class="demand" x1="${dx}" x2="${dx}" y1="${m.t}" y2="${m.t + ih}"/>`);
-  const anchorRight = dx > m.l + iw * 0.8;
-  parts.push(`<text class="note" x="${dx + (anchorRight ? -6 : 6)}" y="${m.t + 12}" text-anchor="${anchorRight ? 'end' : 'start'}">Demand ${num(result.demand)} MW</text>`);
+  const demandText = `Demand ${num(result.demand)} MW`;
+  const anchorRight = dx + 6 + demandText.length * 8 > m.l + iw;  // ~8 px per character at 14 px
+  parts.push(`<text class="note" x="${dx + (anchorRight ? -6 : 6)}" y="${m.t + 12}" text-anchor="${anchorRight ? 'end' : 'start'}">${demandText}</text>`);
   const py = Y(result.price);
   parts.push(`<line class="price" x1="${m.l}" x2="${m.l + iw}" y1="${py}" y2="${py}"/>`);
   parts.push(`<text class="note strong" x="${m.l + 6}" y="${py - 6}">Clearing price ${price(result.price)}</text>`);
@@ -91,5 +92,9 @@ export function meritOrderChart(result, opts = {}) {
     <span><b class="lg-mc"></b>Marginal cost</span><span><b class="lg-demand"></b>Demand</span>
     ${opts.forecast && Math.abs(opts.forecast - result.demand) > 0.5 ? '<span><b class="lg-forecast"></b>Forecast</span>' : ''}
     <span><b class="lg-price"></b>Clearing price</span><span class="muted">Faded = not dispatched</span></div>`;
-  return `${legend}<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Merit order curve, clearing price ${esc(price(result.price))}">${parts.join('')}</svg>`;
+  const dispatched = offers.filter((o) => o.dispatched > 0).length;
+  const label = `Merit order curve: ${offers.length} offers sorted by bid price. Demand ${num(result.demand)} MW, `
+    + `${dispatched} offers dispatched, clearing price ${price(result.price)}.`;
+  return `${legend}<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${parts.join('')}</svg>
+    <p class="chart-hint">Tap or hover a bar for its details.</p>`;
 }

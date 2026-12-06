@@ -4,13 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Merit Order Game</title>
+  <meta name="theme-color" content="#344a9a">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/theme.js"></script>
 </head>
 <body>
+  <a class="skip" href="#app">Skip to content</a>
   <header class="top">
-    <span class="brand"><img src="img/logo.svg" alt="" onerror="this.remove()">Merit Order Game <small>Energy System Modelling</small></span>
+    <a class="brand" href="index.html"><img src="img/logo.svg" alt="" onerror="this.remove()">Merit Order Game <small>Energy System Modelling</small></a>
+    <span class="spacer"></span>
   </header>
+  <main id="app" tabindex="-1">
   <div class="hero">
     <div class="inner">
       <h1>Sell your electricity</h1>
@@ -24,15 +29,18 @@
       <form class="card" action="play.html" method="get">
         <h2>Join a game</h2>
         <label for="game">Game code</label>
-        <input id="game" name="game" required autocomplete="off" placeholder="e.g. KWHX" style="text-transform:uppercase;font-size:1.3rem;letter-spacing:.2rem">
-        <p><button class="big" type="submit">Join</button></p>
+        <input id="game" name="game" class="code-input" required autocomplete="off" autocapitalize="characters" spellcheck="false"
+          maxlength="4" placeholder="e.g. KWHX" aria-describedby="game-help">
+        <p class="field-help" id="game-help">The 4-letter code on the projector. Or scan its QR code with your camera.</p>
+        <p style="margin-top:1rem"><button class="big" type="submit" style="width:100%">Join game</button></p>
       </form>
       <div class="card">
         <h2>Instructor</h2>
-        <p class="muted">Create a game and run the rounds. The projector view opens from the host page.</p>
-        <p><a class="btn big secondary" href="host.html">Host a game</a></p>
+        <p class="muted">Create a game and run the rounds from your laptop. The projector view opens from the host page.</p>
+        <p><a class="btn big secondary" href="host.html" style="width:100%">Host a game</a></p>
       </div>
     </div>
   </div>
+  </main>
 </body>
 </html>

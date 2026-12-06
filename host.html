@@ -4,18 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Merit Order Game · Host</title>
+  <meta name="theme-color" content="#344a9a">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
+  <a class="skip" href="#app">Skip to content</a>
   <header class="top">
-    <span class="brand"><img src="img/logo.svg" alt="" onerror="this.remove()">Merit Order Game <small>Host</small></span>
+    <a class="brand" href="index.html"><img src="img/logo.svg" alt="" onerror="this.remove()">Merit Order Game <small>Host</small></a>
     <span id="hdr-game" class="pill"></span>
     <span class="spacer"></span>
     <span id="hdr-phase" class="pill"></span>
   </header>
-  <main class="wrap" id="app"><p class="muted">Loading…</p></main>
+  <main class="wrap" id="app" tabindex="-1"><p class="muted">Loading…</p></main>
   <script src="js/loadguard.js"></script>
   <script type="module" src="js/host.js"></script>
 </body>
